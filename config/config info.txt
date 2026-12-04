@@ -1,0 +1,43 @@
+================================================================================
+FOLDER: config
+================================================================================
+
+================================================================================
+File Name: app.config.js
+================================================================================
+Description:
+Central configuration module for the NITRA application. It defines global environment variables, server port, root directories, SQLite database file path, specialized multipart upload target directories (Product Presentation, Internship Resume, Internship ID Proof), rate limiting configuration limits, and password security policy constraints.
+
+Method Name: exports (Configuration Object)
+The module exports a central configuration object containing runtime environment variables (PORT, NODE_ENV), resolved filesystem paths (ROOT_DIR, DB_PATH, UPLOAD_DIR, UPLOAD_DIRS), rate limiter thresholds (WINDOW_MS, MAX_REQUESTS, AUTH_MAX_REQUESTS), and password complexity constants (PASSWORD_MIN_LENGTH, SALT_BYTES).
+
+
+================================================================================
+File Name: database.js
+================================================================================
+Description:
+SQLite database connection manager and asynchronous query execution engine. Configures Write-Ahead Logging (WAL) journal mode, busy timeouts, and foreign key enforcement, providing Promisified helpers for single-row queries, multi-row queries, statement execution, and atomic ACID transactions.
+
+Method Name: connect(dbPath)
+Establishes a persistent connection to the SQLite database located at the given path or the default configured database path. Configures optimal performance and concurrency PRAGMA statements (WAL mode, NORMAL synchronous mode, 5000ms busy timeout, and enabled foreign keys). Resolves with the active SQLite database instance and caches it for application-wide queries.
+
+Method Name: getDb()
+Retrieves the active SQLite database connection instance. If the database has not yet been initialized via connect(), it immediately throws a descriptive Error prompting the caller to initialize the database connection first.
+
+Method Name: get(sql, params)
+Asynchronously executes a SQL query expected to return at most one record. Wraps the sqlite3 db.get callback method inside a Promise, resolving with the matched row object or undefined if no record matches.
+
+Method Name: all(sql, params)
+Asynchronously executes a SQL query expected to return multiple records. Wraps the sqlite3 db.all callback method in a Promise, resolving with an array of all resulting row objects matching the given query parameters.
+
+Method Name: run(sql, params)
+Asynchronously executes a data-manipulation SQL statement (INSERT, UPDATE, DELETE, or DDL). Wraps sqlite3 db.run in a Promise, capturing execution context and resolving with an object containing lastID (the auto-generated row ID) and changes (the number of affected rows).
+
+Method Name: transaction(callback)
+Manages an atomic ACID transaction by issuing BEGIN IMMEDIATE TRANSACTION before invoking the provided callback function with database execution helpers ({ get, all, run }). If the callback completes successfully, it executes COMMIT and returns the callback's result; if an exception occurs at any point, it automatically executes ROLLBACK and re-throws the error to prevent partial writes.
+
+Method Name: close()
+Gracefully drains and closes the active SQLite database connection handle, resolving once the database file has been cleanly closed and setting the internal instance reference back to null.
+
+Method Name: reconnect(newPath)
+Safely restarts the database connection layer by first calling close() on any existing connection and then calling connect() with the newly specified database file path. Used during system backup restore procedures to switch or re-open the database file.

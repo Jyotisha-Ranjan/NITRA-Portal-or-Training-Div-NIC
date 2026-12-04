@@ -1,0 +1,24 @@
+node_modules/
+uploads/
+*.log
+.DS_Store
+.env
+
+# SQLite databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+nitra.db
+nitra.db-shm
+nitra.db-wal
+
+# extra ignores
+*.bak
+*.xlsx
+desktop.ini
+Thumbs.db
+.jwt_secret_dev
+.env.*
+!.env.example

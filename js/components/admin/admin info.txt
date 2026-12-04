@@ -1,0 +1,12 @@
+================================================================================
+FOLDER: js/components/admin
+================================================================================
+
+================================================================================
+Folder Overview: admin
+================================================================================
+Description:
+The admin components directory represents the modular workspace for the NITRA Secure Admin Console and Role-Based Access Control (RBAC) subsystem. Consolidated in js/components.js, it provides specialized administration desks, scrutiny workflows, data management, and report generation.
+
+Method Name: Administrative Subsystem Desks (Mapped in js/components.js)
+Provides dedicated administrative tab controllers: Dashboard KPI Desk (renderAdminTabDashboard), Internship Scrutiny Desk (renderAdminTabInternships, openInternshipDrawer, handleWorkflowStatusSubmit), Training Desk (renderAdminTabTrainings, handleNewTrainingSubmit), Events & Gallery Desk (renderAdminTabEvents, handleNewEventSubmit), Product Presentation Desk (renderAdminTabPresentations, openDemoActionDrawer), CMS & Alerts Desk (renderAdminTabCMS, handleNewAlertSubmit), Master Data Desk (renderAdminTabMaster, handleMasterCrudSubmit), Reports & Analytics (renderAdminTabReports, exportToCsv), and System Operations (renderAdminTabSystem, handleDbRestoreSubmit).

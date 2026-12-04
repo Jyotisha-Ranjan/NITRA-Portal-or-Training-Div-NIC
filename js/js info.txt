@@ -1,0 +1,382 @@
+================================================================================
+FOLDER: js
+================================================================================
+
+================================================================================
+File Name: app.js
+================================================================================
+Description:
+NITRA Client Application Coordinator and Bootstrapper. Initializes client data stores, authentication sessions, dark/light themes, registers all SPA hash routes, and binds global UI event listeners (search, navigation menu, theme toggle).
+
+Method Name: initTheme()
+Checks localStorage for the saved 'nitra_theme' preference. If set to 'dark', it adds the 'dark-mode' class to the body, sets the HTML data-bs-theme attribute to 'dark', and updates the theme toggle icon.
+
+Method Name: toggleTheme()
+Toggles the dark mode CSS class on the document body and HTML element between light and dark modes, persists the chosen preference in localStorage, and updates the sun/moon toggle button icon.
+
+Method Name: handleGlobalSearch(e)
+Intercepts submission of the header global search input. Queries applications, training sessions, events, and product presentations in the database, matching by unique IDs, candidate names, or keywords, and seamlessly redirects the user to the appropriate detail or tracking view.
+
+Method Name: toggleMobileMenu()
+Toggles the open class on the responsive navigation menu drawer when the hamburger button is clicked on mobile or small screen devices.
+
+Method Name: updateLoginButton()
+Synchronizes the header login button text state based on whether an active administrator session is detected via auth.getCurrentUser(). Updates the button text content to 'Logged In' when authenticated and 'Login' when logged out, without modifying surrounding styling or icons.
+
+Method Name: updateNavbarVisibility()
+Controls the visibility of the public navigation bar (#main-nav-bar). When an administrator is logged in, hides the public navbar so the dedicated admin console workspace is used; when logged out, displays the public navbar.
+
+Method Name: DOMContentLoaded Listener (Bootstrap)
+Runs upon DOM initialization to instantiate the database adapter, check authentication state, initialize UI theme, synchronize login button text and navbar visibility, map all route hashes (#home, #internships, #apply-internship, #track-internship, #training, #events, #tech-demo, #track-demo, #live-stream, #feedback, #about, #contact, #admin) to their respective component renderers, and invoke the initial route handler.
+
+
+================================================================================
+File Name: auth.js
+================================================================================
+Description:
+Client-Side Authentication, Session Management, and Role-Based Access Control (RBAC) engine. Provides hybrid operation communicating with the backend REST API while supporting secure LocalStorage fallback with salted SHA-256 password hashing.
+
+Method Name: constructor()
+Determines the current runtime execution context (HTTP API server mode vs. local filesystem file: protocol) and triggers the initialization routine.
+
+Method Name: init()
+Bootstraps client-side user accounts, ensuring password hashes and salt credentials are created if running in fallback mode, or logging adapter status when operating in API mode.
+
+Method Name: hashPassword(password, salt)
+Computes a cryptographic SHA-256 digest of the combined password and salt string using the browser's native Web Crypto API (crypto.subtle.digest) and returns the resulting hexadecimal string.
+
+Method Name: generateSalt()
+Generates a cryptographically secure 16-byte random salt using window.crypto.getRandomValues and converts it to a 32-character hexadecimal string.
+
+Method Name: getCurrentUser()
+Reads and parses the authenticated user profile object stored in localStorage under the session key 'nitra_auth_current_user'. Returns null if no user is currently logged in.
+
+Method Name: login(username, password)
+Attempts authentication by sending a POST request to '/api/auth/login'. On success, stores the user session in localStorage. If the network is unreachable, falls back to evaluating credentials against salted hashes in localStorage.
+
+Method Name: logout()
+Clears the authenticated user session from localStorage, logging out the active administrator and triggering UI re-rendering.
+
+Method Name: switchRole(roleId)
+Allows an authenticated administrator to simulate and test different permission roles (Admin, Training Admin, Intern Admin, Event Manager, Tech Partner Coord, Content Manager, Approving Authority, Viewer) in the active session.
+
+Method Name: changePassword(username, currentPassword, newPassword)
+Validates the new password against security complexity policies, checks the current password against stored credentials via API (or local fallback), and updates the salted hash in the user database.
+
+Method Name: validatePassword(password)
+Validates that a proposed password satisfies security rules: minimum 8 characters, at least one uppercase letter, at least one lowercase letter, at least one digit, and at least one special character.
+
+Method Name: hasAccess(module)
+Evaluates the currently logged-in user's role against access permissions required for a specific administrative module (Dashboard, Internship Admin, Training Admin, Event Manager, Tech Partner, CMS, Master Data, System, Approvals, Reports).
+
+Method Name: getRoles()
+Returns the comprehensive dictionary of all supported user roles with their display labels and color identifiers.
+
+
+================================================================================
+File Name: db.js
+================================================================================
+Description:
+Client-Side Data Access Layer and API Adapter. Implements a unified interface for fetching, creating, updating, and deleting records across all portal domains (Applications, Training, Events, Product Presentations, Livestreams, Notifications, Feedback, Master Data, Settings) with automatic API communication and LocalStorage fallback.
+
+Method Name: constructor()
+Determines whether the client is accessing the portal via an HTTP server or the local filesystem protocol and initializes the database adapter.
+
+Method Name: init()
+Initializes seed datasets in localStorage if operating in local fallback mode.
+
+Method Name: request(url, options)
+A centralized wrapper around the native fetch API that manages HTTP headers, JSON serialization, FormData handling for multipart uploads, error parsing, and graceful fallback handling.
+
+Method Name: getLocal(key) / saveLocal(key, data)
+Utility helper methods for reading and writing serialized JSON objects to localStorage under the 'nitra_db_' namespace.
+
+Method Name: getMasterData()
+Retrieves all master categories (qualifications, branches, technologies, durations, districts, states, mentors) from the backend API or local fallback.
+
+Method Name: addMasterItem(type, name)
+Adds a new entry to the specified master data category list and persists it to the database.
+
+Method Name: toggleMasterItem(type, id, active)
+Toggles the enabled/disabled active status of a master data entry.
+
+Method Name: editMasterItem(type, id, name)
+Modifies the display name of an existing master data entry (e.g. durations, technologies, branches).
+
+Method Name: deleteMasterItem(type, id)
+Deletes a master data item from its category list.
+
+Method Name: saveMasterData(mData)
+Persists complete batch changes to the master data tree.
+
+Method Name: getApplications()
+Fetches the complete array of internship applications ordered by application date.
+
+Method Name: getApplicationById(id)
+Retrieves a single internship application by its unique identifier.
+
+Method Name: addApplication(appDataOrFormData)
+Submits a new internship application payload or multipart FormData (containing resume and ID proof files) to the backend.
+
+Method Name: updateApplicationStatus(appId, status, remark, mentorId, remarks)
+Updates the workflow stage of an internship application and appends a timestamped audit history record.
+
+Method Name: getTraining() / getTrainingById(id)
+Retrieves all training programs or an individual training program by ID.
+
+Method Name: addTraining(training) / updateTraining(id, training) / deleteTraining(id)
+Creates, updates, or deletes training programs and workshops.
+
+Method Name: registerForTraining(trainingId, email)
+Enrolls an attendee's email address in the registration list for a training session.
+
+Method Name: getEvents() / getEventById(id)
+Retrieves all events and conclaves or a specific event by ID.
+
+Method Name: addEvent(event) / updateEvent(id, event) / deleteEvent(id)
+Creates, updates, or deletes event records and gallery entries.
+
+Method Name: getDemos() / getDemoById(id)
+Retrieves all product presentation proposals or a specific proposal by ID.
+
+Method Name: addDemo(demoDataOrFormData)
+Submits a new product presentation proposal with uploaded pitch deck presentation documents.
+
+Method Name: updateDemoStatus(demoId, status, details) / deleteDemo(id)
+Updates presentation proposal evaluation status, assigned officers, venue, and meeting links, or deletes the proposal.
+
+Method Name: getFeedback() / addFeedback(fb)
+Retrieves all user feedback submissions or posts a new public feedback entry.
+
+Method Name: getNotifications() / addNotification(text, type) / deleteNotification(id)
+Manages announcement ticker alerts and broadcast notices.
+
+Method Name: getSettings() / updateSettings(settings)
+Retrieves or updates portal-wide system configuration settings.
+
+Method Name: getLivestreams() / getLivestream(id) / addLivestream(streamData) / updateLivestream(id, streamData) / deleteLivestream(id) / toggleLivestream(id, isActive)
+Manages multi-video livestream broadcast list, creation, updating, deletion, and active broadcast status toggling.
+
+
+================================================================================
+File Name: router.js
+================================================================================
+Description:
+Single Page Application (SPA) Hash Router. Manages client-side routing, URL hash change events, query parameter parsing, navigation link active states, and view rendering.
+
+Method Name: constructor()
+Instantiates the router instance, initializes the route mapping dictionary, and binds window event listeners for 'hashchange' and 'DOMContentLoaded'.
+
+Method Name: addRoute(hash, renderFunction)
+Registers a route path (e.g. '#internships') and maps it to its corresponding asynchronous view rendering function.
+
+Method Name: navigateTo(hash)
+Programmatically changes the browser's window.location.hash to trigger client-side navigation to a specified route.
+
+Method Name: handleHashChange()
+Parses the current window.location.hash, extracts any embedded query string parameters into a key-value dictionary, updates navigation bar link styling, scrolls to the top of the viewport, and invokes the matching view render function.
+
+Method Name: updateActiveNavLinks(hash)
+Iterates through all navigation links (.nav-link) in the header and assigns the 'active' CSS class to the link matching the current route.
+
+
+================================================================================
+File Name: components.js
+================================================================================
+Description:
+Master UI Component and View Rendering Engine for the NITRA SPA. Generates dynamic HTML templates, manages interactive forms, multi-step application wizards, data tables, modals, workflow drawers, live chat simulations, and the entire Secure Admin Console workspace.
+
+Method Name: isUserLoggedIn()
+Checks if an administrator user is currently logged into the active session via auth.getCurrentUser().
+
+Method Name: handleDiscussionChatClick(event)
+Handles interactive clicks on discussion forum threads and chat components.
+
+Method Name: toggleActionDropdown(event, dropdownId)
+Toggles visibility of contextual action dropdown menus in admin tables.
+
+Method Name: renderHome()
+Renders the public homepage view featuring hero banners, mission statements, key pillar cards (Internship, Training, Events, Presentation, Livestream), announcement ticker, and statistics.
+
+Method Name: initConstantSpeedTicker()
+Dynamically calculates ticker translation distance and assigns duration to enforce a constant linear velocity (pixels/second) across any count of active public alerts.
+
+Method Name: renderInternships()
+Renders the Internship Information Hub detailing eligibility, domains, duration options, stipend policies, application guidelines, and links to apply or track applications.
+
+Method Name: showDigitalIndiaWarning() / closeDigitalIndiaWarning()
+Controls the modal disclaimer alerting users when navigating to the external Central Digital India Internship Portal.
+
+Method Name: renderApplyInternship()
+Renders the interactive 4-step Internship Application Wizard (Personal Details, Academic Profile, Project & Domain Preferences, and Document Uploads for Resume and ID Proof).
+
+Method Name: validateFile(input, maxSize)
+Validates that uploaded files adhere to allowed file extensions (.pdf, .doc, .docx, .jpg, .png) and stay within the 2MB client size limit.
+
+Method Name: handleStateChange(state)
+Dynamically updates the district dropdown menu based on the selected state (populating Odisha districts or a general text input).
+
+Method Name: handleQualChange(select)
+Dynamically displays or hides the Engineering Branch selection dropdown depending on whether the selected qualification requires a branch (e.g., B.Tech vs MCA).
+
+Method Name: goToStep(stepNum)
+Manages multi-step wizard navigation by validating inputs on the current step and advancing to the requested step index.
+
+Method Name: handleInternshipSubmit(e)
+Handles final submission of the internship application form, compiling FormData with resume and ID proof files, sending data to db.addApplication(), and rendering a success confirmation screen with tracking ID.
+
+Method Name: renderTrackInternship(params)
+Renders the Application Tracking search portal where applicants can look up the real-time status and audit history of their submission using their Application ID.
+
+Method Name: handleTrackSubmit(e)
+Processes tracking lookups, querying db.getApplicationById() and rendering the visual multi-stage timeline, current status badge, mentor assignment, and remarks.
+
+Method Name: getStatusColor(status)
+Returns appropriate CSS color classes and theme tokens based on the application's current workflow status (Submitted, Under Scrutiny, Shortlisted, Approved, Completed, Rejected).
+
+Method Name: downloadMockLetter(appId, type)
+Generates and downloads simulated official PDF documentation (Internship Offer Letter, Completion Certificate, Bonafide Verification).
+
+Method Name: renderTraining(params)
+Renders the Training & Capacity Building directory, displaying upcoming and completed workshops, technology filters, brochures, and registration modals.
+
+Method Name: filterTrainings()
+Filters the displayed list of training workshops based on user search keywords, domain selections, and program mode (Physical, Virtual, Hybrid).
+
+Method Name: openTrainingModal(id, title) / closeTrainingModal()
+Opens and closes the self-registration modal dialog for an upcoming training workshop.
+
+Method Name: handleTrainingRegSubmit(e)
+Processes workshop registration form submissions and saves the participant's email to db.registerForTraining().
+
+Method Name: renderEvents(params)
+Renders the Upcoming Events, Hackathons, and Conclaves section alongside the interactive Past Events Photo and Presentation Gallery.
+
+Method Name: openLightbox(url, caption) / closeLightbox()
+Opens and closes a full-screen image lightbox viewer for event photo gallery albums.
+
+Method Name: renderProductPresentation()
+Renders the Propose Product Presentation portal where industry partners, startups, and tech vendors submit proposals and pitch decks for NIC evaluation.
+
+Method Name: handleDemoSubmit(e)
+Handles submission of product presentation proposals, sending FormData with pitch deck documents to db.addDemo() and displaying confirmation with tracking ID.
+
+Method Name: renderTrackPresentation(params)
+Renders the presentation proposal tracking desk for companies to monitor review progress, assigned evaluation officers, venue, and meeting links.
+
+Method Name: handlePresentationTrackSubmit(e)
+Executes status lookup for a product presentation proposal and renders its review progress timeline and meeting details.
+
+Method Name: renderLiveStream()
+Renders the Live Webcast broadcast player featuring YouTube video stream embeds, speaker information, active broadcast status, an interactive live discussion chat room, and a responsive multi-video playlist gallery to switch between multiple available live programs.
+
+Method Name: switchLiveStream(id)
+Switches the active live stream player to the chosen broadcast session without page reload.
+
+Method Name: handleSendChat(e)
+Appends a new user comment to the live stream discussion chat thread.
+
+Method Name: renderFeedback()
+Renders the Public Feedback Desk with 5-star interactive rating widgets, category selectors, experience survey forms, and a public feedback review board.
+
+Method Name: setStarRating(ratingVal) / hoverStarRating(hoverVal) / resetStarRatingHover() / updateStarVisuals(val)
+Interactive controller functions managing mouse hover and click states for the 5-star feedback rating component.
+
+Method Name: handleFeedbackSubmit(e)
+Submits a completed feedback survey to db.addFeedback() and refreshes the public reviews board.
+
+Method Name: renderAbout()
+Renders the About NITRA page covering mission, vision, organizational hierarchy, leadership, innovation thrust areas, and NIC Odisha centre background.
+
+Method Name: renderContact()
+Renders the Contact & Helpdesk page with office address, interactive location map, contact numbers, email desks, and visiting guidelines.
+
+Method Name: renderAdmin(params)
+Central controller for the Secure Admin Console. Verifies authentication status, rendering the login form if unauthenticated or the full administrative layout if authenticated.
+
+Method Name: renderAdminLogin(container, params)
+Renders the secure administrator authentication form with login credentials inputs, error banners, and demo role quick-access cards.
+
+Method Name: handleAdminLoginSubmit(e)
+Processes administrator login credentials via auth.login() and navigates to the admin workspace on success.
+
+Method Name: renderAdminLayout(container, user, activeTab, params)
+Constructs the complete administrative workspace layout with sidebar navigation, active user banner, role switcher, module permissions guard, and tab content renderer.
+
+Method Name: handleDeveloperRoleSwitch(roleId)
+Allows administrators to switch active role perspectives for evaluating role-specific UI visibility and permissions.
+
+Method Name: handleAdminLogout()
+Logs the current administrator out via auth.logout() and redirects to the public home view.
+
+Method Name: renderAdminTabDashboard()
+Renders the high-level KPI metrics dashboard, stat cards, recent applications queue, pending presentations, and system summary graphs.
+
+Method Name: generateMockChartSvg(apps)
+Generates dynamic SVG bar charts displaying internship application distributions across domains and statuses.
+
+Method Name: renderAdminTabInternships()
+Renders the Internship Administration desk with filterable applicant tables, status badges, and scrutiny action drawers.
+
+Method Name: openInternshipDrawer(appId) / closeInternshipDrawer()
+Opens and closes the detailed application scrutiny sliding drawer, showing candidate credentials, uploaded resume and ID proof links, mentor selection, and status workflow forms.
+
+Method Name: handleWorkflowStatusSubmit(e, appId)
+Submits administrative status transitions (Under Scrutiny, Shortlisted, Approved, Rejected, Completed) with mentor assignments and audit remarks.
+
+Method Name: renderAdminTabTrainings(params)
+Renders the Training Programs management table with tools to create, edit, delete, and view participant rosters.
+
+Method Name: handleNewTrainingSubmit(e) / handleEditTrainingSubmit(e, id) / deleteTraining(id)
+Handles creation, modification, and deletion of training programs in the database.
+
+Method Name: renderAdminTabEvents(params)
+Renders the Events & Gallery management console for adding upcoming conclaves, editing schedules, uploading photos, and deleting event records.
+
+Method Name: handleNewEventSubmit(e) / handleEditEventSubmit(e, id) / deleteEvent(id)
+Handles creating, updating, and removing event listings and gallery data.
+
+Method Name: renderAdminTabPresentations()
+Renders the Propose Product Presentation evaluation desk, displaying proposals, pitch decks, and technical review drawers.
+
+Method Name: openDemoActionDrawer(id) / closeDemoDrawer()
+Opens and closes the presentation proposal evaluation drawer for assigning review officers, setting presentation dates/venues/virtual links, and recording meeting minutes.
+
+Method Name: handlePresentationWorkflowSubmit(e, id)
+Submits evaluation decisions and meeting details for product presentation proposals.
+
+Method Name: renderAdminTabCMS()
+Renders the Content Management System desk with separated containers for Global Configuration Rules, Available Internship Terms (under Global Rules), Announcement Scroll Alerts, and a bottom YouTube Live Streaming Control container with multi-video CRUD list.
+
+Method Name: handleGlobalConfigSubmit(e) / handleCmsConfigSubmit(e)
+Persists portal-wide settings like Digital India Internship URL via db.updateSettings().
+
+Method Name: handleNewAlertSubmit(e) / deleteNotification(id)
+Publishes new announcement ticker alerts or removes existing ticker notices.
+
+Method Name: openAddDurationDialog() / openEditDurationDialog(id, currentName) / closeDurationDialog() / handleDurationCrudSubmit(e) / toggleDurationStatus(id, currentStatus) / deleteDurationItem(id, name)
+Provides complete CRUD controls (Create, Read, Update, Delete, Toggle Active) for Available Internship Terms by Content Managers.
+
+Method Name: openAddStreamDialog() / openEditStreamDialog(id) / closeStreamDialog() / handleStreamCrudSubmit(e) / toggleStreamStatus(id, currentStatus) / deleteStreamItem(id, title)
+Provides complete CRUD controls (Create, Read, Update, Delete, Toggle Live Status) for multiple YouTube Live Stream broadcasts.
+
+Method Name: renderAdminTabMaster()
+Renders the Master Data Management desk for configuring qualifications, engineering branches, technology domains, durations, districts, and mentor lists.
+
+Method Name: openAddMasterDialog(type) / closeMasterDialog() / handleMasterCrudSubmit(e) / toggleMasterItem(type, id, currentStatus)
+Manages adding new master data items and toggling their active/inactive status across portal forms.
+
+Method Name: renderAdminTabReports()
+Renders comprehensive analytics, applicant summary tables, domain breakdowns, and CSV export utilities.
+
+Method Name: exportToCsv(type)
+Generates and downloads formatted CSV spreadsheets of internship applications or product presentation proposals.
+
+Method Name: renderAdminTabSystem()
+Renders the System Operations and Security maintenance panel with database backup download, full database restore from file, and administrator password change controls.
+
+Method Name: handleDbRestoreSubmit(e)
+Processes uploaded SQLite backup files to restore the backend database.
+
+Method Name: openChangePasswordModal() / closeChangePasswordModal() / handleChangePasswordSubmit(e)
+Controls the password change modal dialog and processes password updates with policy validation.

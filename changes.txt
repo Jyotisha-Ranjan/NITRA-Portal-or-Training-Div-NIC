@@ -1,0 +1,38 @@
+
+--------------------------------------------------------------------
+TASK: Dynamic All-India State & District Cascading Dropdowns
+--------------------------------------------------------------------
+  14. FILE NAME: india-states-districts.json
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/public/data/india-states-districts.json
+      CHANGES:
+      - Created complete All-India dataset containing all 28 States and 8 Union Territories (36 total) mapped to their alphabetically sorted list of 790 districts.
+
+  15. FILE NAME: server.js
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/server.js
+      CHANGES:
+      - Mounted /public and /nitra/public static asset routes so public/data/india-states-districts.json is served cleanly.
+
+  16. FILE NAME: components.js
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/js/components.js
+      CHANGES:
+      - Added loadIndiaStatesDistricts() to fetch and cache public/data/india-states-districts.json.
+      - Updated renderApplyInternship() to populate #app_state with all 28 States and 8 UTs and pre-select saved state/district in edit/resubmission mode.
+      - Updated handleStateChange() to dynamically clear and populate #app_district exclusively with districts of the selected state (with case-insensitive and legacy-name pre-selection support).
+      - Updated restoreFormDraft(), validateInternshipField(), and goToStep() to require and validate District for any selected State/UT instead of only Odisha.
+
+  17. FILE NAME: db.js
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/js/db.js
+      CHANGES:
+      - Removed obsolete hardcoded Odisha-only districts and limited states arrays from MASTER_DATA_DEFAULTS.
+
+  18. FILE NAME: seed.js
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/models/seed.js
+      CHANGES:
+      - Removed obsolete hardcoded Odisha-only districts and limited states arrays from DEFAULT_MASTER_DATA.
+
+FILES TO REPLACE ON SERVER (for this task):
+- NITRA-Portal-or-Training-Div-NIC/public/data/india-states-districts.json (new)
+- NITRA-Portal-or-Training-Div-NIC/server.js
+- NITRA-Portal-or-Training-Div-NIC/js/components.js
+- NITRA-Portal-or-Training-Div-NIC/js/db.js
+- NITRA-Portal-or-Training-Div-NIC/models/seed.js

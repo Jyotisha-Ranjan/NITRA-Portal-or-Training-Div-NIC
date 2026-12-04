@@ -1,0 +1,23 @@
+================================================================================
+FOLDER: assets/images
+================================================================================
+
+================================================================================
+File Name: nic-logo.png
+================================================================================
+Description:
+High-resolution official National Informatics Centre (NIC) emblem logo graphic. Displayed in the application header and footer to signify Government of India and NIC Odisha State Centre stewardship.
+
+
+================================================================================
+File Name: nitra-logo.png
+================================================================================
+Description:
+Primary brand identity logo for NITRA (NIC Innovation, Training, Research & Advancement Portal). Features the signature four interconnected colored dynamic rings representing Innovation (Blue), Training (Orange), Research (Cyan), and Advancement (Green).
+
+
+================================================================================
+File Name: vison_hero_bg.jpg
+================================================================================
+Description:
+Hero banner background graphic representing futuristic digital technology and governance infrastructure. Utilized in the homepage banner, hackathon event headers, and live webcast streaming player thumbnails.

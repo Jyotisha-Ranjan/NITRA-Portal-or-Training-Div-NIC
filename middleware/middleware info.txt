@@ -1,0 +1,99 @@
+================================================================================
+FOLDER: middleware
+================================================================================
+
+================================================================================
+File Name: auth.middleware.js
+================================================================================
+Description:
+Role-based access control (RBAC) and authentication inspection middleware for protecting backend endpoints. Defines supported administrative role constants and validates client role headers.
+
+Method Name: requireRole(allowedRoles)
+Factory function returning an Express middleware guard. Inspects the 'x-user-role' request header or '_userRole' body parameter. If present, it verifies whether the caller possesses the admin role or is included in the allowedRoles whitelist. Grants access on match or returns a 403 Forbidden JSON error if unauthorized.
+
+
+================================================================================
+File Name: error.middleware.js
+================================================================================
+Description:
+Centralized asynchronous routing error handler and exception wrapper. Eliminates redundant try/catch blocks in controller endpoints and ensures uniform error formatting across the API.
+
+Method Name: asyncHandler(fn)
+Higher-order function wrapping asynchronous Express route handlers in Promise.resolve(fn(req, res, next)).catch(next), automatically capturing any unhandled promise rejections and passing them to the centralized error handling pipeline.
+
+Method Name: errorHandler(err, req, res, next)
+Central Express error handling middleware. Logs the timestamp, HTTP method, URL, and error message (plus stack trace in development mode), determines the appropriate HTTP status code (default 500), and delivers a standardized JSON error payload to the client.
+
+
+================================================================================
+File Name: logger.middleware.js
+================================================================================
+Description:
+HTTP request and response logger middleware for monitoring API performance and traffic.
+
+Method Name: requestLogger(req, res, next)
+Calculates request processing duration by listening to the response 'finish' event. Prints structured console logs containing the ISO timestamp, HTTP method, requested route, HTTP response status code, and total latency in milliseconds.
+
+
+================================================================================
+File Name: rateLimit.middleware.js
+================================================================================
+Description:
+Sliding-window in-memory rate limiter middleware providing DDoS and brute-force protection for public and authentication endpoints.
+
+Method Name: createRateLimiter(options)
+Factory function that builds an in-memory IP rate limiter based on sliding time windows. Tracks hit counts per IP address, runs a periodic timer to evict stale records, and responds with a 429 Too Many Requests status if an IP exceeds the configured request limit.
+
+Method Name: generalLimiter
+Pre-configured rate limiter instance applied across all '/api' routes (1000 requests per 15-minute window) to prevent general service flooding.
+
+Method Name: authLimiter
+Strict rate limiter instance applied to authentication endpoints (60 requests per 15-minute window) to mitigate automated password guessing and credential stuffing attacks.
+
+
+================================================================================
+File Name: security.middleware.js
+================================================================================
+Description:
+HTTP security headers middleware enforcing defensive browser directives against clickjacking, MIME sniffing, and cross-site scripting.
+
+Method Name: securityHeaders(req, res, next)
+Sets standard security response headers: 'X-Content-Type-Options: nosniff' (prevents MIME confusion), 'X-Frame-Options: SAMEORIGIN' (prevents framing/clickjacking), 'X-XSS-Protection: 1; mode=block' (enables browser XSS filtering), and 'Referrer-Policy: strict-origin-when-cross-origin'.
+
+
+================================================================================
+File Name: upload.middleware.js
+================================================================================
+Description:
+Multer file upload routing engine for handling multipart form submissions. Directs uploaded documents to dedicated directories (uploads/Internship/Resume, uploads/Internship/ID Proof, and uploads/Product Presentation) with unique timestamp-prefixed filenames and file type validation.
+
+Method Name: internshipStorage
+Multer disk storage engine that inspects the uploaded file's fieldname ('resume' vs 'idProof'/'id_proof'), routes it to the corresponding directory (config.UPLOAD_DIRS.INTERNSHIP_RESUME or config.UPLOAD_DIRS.INTERNSHIP_ID_PROOF), and sanitizes the original filename with a timestamp prefix.
+
+Method Name: presentationStorage
+Multer disk storage engine that stores product presentation pitch decks directly into config.UPLOAD_DIRS.PRODUCT_PRESENTATION with sanitized timestamp-prefixed filenames.
+
+Method Name: fileFilter(req, file, cb)
+Validates that incoming uploaded files match allowed document and image extensions (.pdf, .jpg, .jpeg, .png, .doc, .docx, .ppt, .pptx), rejecting disallowed file types with an Error.
+
+Method Name: uploadInternshipFiles
+Multer middleware instance configured with internshipStorage and a 10MB per-file limit to process simultaneous multipart uploads of 'resume' and 'idProof'/'id_proof'.
+
+Method Name: uploadPresentationFile
+Multer middleware instance configured with presentationStorage and a 25MB file limit to handle single file uploads of 'document' for presentation proposals.
+
+
+================================================================================
+File Name: validate.middleware.js
+================================================================================
+Description:
+Input validation, data sanitization, and email formatting helper middleware.
+
+Method Name: sanitizeString(str)
+Trims leading and trailing whitespace from string inputs to prevent whitespace manipulation.
+
+Method Name: validateEmail(email)
+Validates email address syntax using standard regular expression pattern matching.
+
+Method Name: sanitizeBody(req, res, next)
+Express middleware that iterates through all string fields in req.body and applies whitespace trimming before passing control to downstream controllers.

@@ -1,0 +1,39 @@
+================================================================================
+FOLDER: models
+================================================================================
+
+================================================================================
+File Name: index.js
+================================================================================
+Description:
+Database initialization coordinator. Orchestrates the startup sequence by executing schema definitions, creating database indexes, applying migrations, and seeding initial records.
+
+Method Name: initializeDatabase()
+Asynchronously invokes createSchema(dbHelper) to establish table structures and indexes, followed by seedDatabase(dbHelper) to verify and populate baseline data. Logs completion of database initialization to the server console.
+
+
+================================================================================
+File Name: schema.js
+================================================================================
+Description:
+Defines the SQLite database relational schema, data types, primary keys, table indexes, and runtime schema migrations.
+
+Method Name: createSchema(dbHelper)
+Iterates through predefined DDL statements to create all application tables (users, master_data, applications, training, events, demos, livestream, notifications, settings, feedback, certificates, mentor_reviews) with IF NOT EXISTS guards. Creates query optimization indexes on frequently filtered columns (appliedDate, date, status, requestDate, created_at, emp_code) and runs column migrations (e.g. dynamically verifying and adding the idProof column to the applications table if absent).
+
+
+================================================================================
+File Name: seed.js
+================================================================================
+Description:
+Contains default datasets and initialization seed routines for populating user accounts, master data taxonomies, realistic internship applications, training programs, hackathons, product demo proposals, livestream metadata, ticker notices, and public feedback entries.
+
+Method Name: seedDatabase(dbHelper)
+Checks row counts across all database tables. If a table is empty, it populates initial baseline records:
+1. Users: Seeds 8 default administrative roles (admin, train_coord, intern_coord, event_mgr, tech_coord, content_mgr, approver, viewer) with salted SHA-256 password hashes.
+2. Master Data: Seeds qualifications, engineering branches, technology domains, durations, districts, states, and mentor directories.
+3. Applications: Seeds realistic sample internship applications with full audit histories.
+4. Training: Seeds upcoming and completed workshops.
+5. Events: Seeds conclave and hackathon event listings with presentation and photo records.
+6. Demos: Seeds startup and vendor product presentation proposals.
+7. Livestream, Notifications, Settings, and Feedback: Seeds active broadcast settings, ticker announcements, portal links, and sample reviews.

@@ -1,0 +1,86 @@
+================================================================================
+FOLDER: tests
+================================================================================
+
+========================================================================
+File Name: api.test.js
+========================================================================
+Description:
+Automated Integration and Regression Test Suite for the NITRA Portal backend. Verifies all RESTful API endpoints, authentication security policies, database operations, and multipart/form-data file uploads for Resumes, ID Proofs, and Presentation pitch decks.
+
+Method Name: makeRequest(method, endpoint, body, headers)
+Constructs and sends an asynchronous JSON HTTP request to the running test server (http://localhost:3199/api). Parses and returns the HTTP status code, response headers, and parsed response body.
+
+Method Name: makeMultipartRequest(endpoint, fields, files)
+Constructs a raw multipart/form-data HTTP payload using a unique boundary string, appending text fields and binary file buffers with Content-Disposition headers. Sends the request to the test server to validate file upload endpoints.
+
+Method Name: runTests()
+Test suite orchestrator. Connects to the SQLite database, starts an isolated Express test server instance on port 3199, and executes automated test cases:
+1. Authentication: Validates valid credential login, invalid password rejections, and password complexity policy enforcement.
+2. Master Data: Validates retrieval of taxonomies and adding new categories.
+3. Applications: Validates application listings, multipart submission of Resumes and ID Proofs to designated disk folders, file existence verification, and status updates with audit logs.
+4. Product Presentations: Validates presentation proposal creation with pitch deck document uploads into the Product Presentation folder.
+5. Training & Events: Validates full CRUD lifecycles for workshops and hackathons.
+6. Livestream, Notifications, Settings, Feedback & Backup: Validates stream configs, ticker notifications, feedback submissions, and database backup file compilation.
+Prints a summary report of passed/failed tests and exits with code 0 on success.
+
+
+========================================================================
+File Name: server_health_metrics.test.js
+========================================================================
+Description:
+Comprehensive automated test suite for Server Runtime Status, CPU/System Load, Percentage of Storage Used, and Subsystem Broken Component & Logic Health Diagnostics.
+
+Method Name: runServerHealthTests()
+Orchestrates deep system diagnostics and asserts 0 broken logic errors:
+1. Server Status & Process Diagnostics: Uptime calculations, Node runtime environment, memory heap boundaries (RSS, heapUsed, heapTotal), PID.
+2. System Load & CPU Performance: CPU core counts, process CPU consumption, memory pressure, event loop latency under load (< 50ms).
+3. Storage Usage & Percentage Capacity: Native disk stat calculations (total, free, used bytes and % used), SQLite database file size and WAL metrics, uploads directories breakdown (Resumes, ID Proofs, Decks).
+4. Component & Logic Health Matrix: SQLite PRAGMA integrity checks, schema tables verification, cryptographic security logic, XSS sanitization & input boundaries, core services operational integrity, file system storage write permissions.
+5. Broken Logic Detection: Asserts that all 8 core subsystems are fully operational with 0 broken logic errors.
+
+
+========================================================================
+File Name: public_user_facilities.test.js
+========================================================================
+Description:
+End-to-End Simulation Test Suite for public users exercising all portal facilities with combinatorial dropdown options, verifying direct SQLite database record creation, and confirming retrieval via dashboard GET endpoints.
+
+Method Name: runPublicUserFacilitiesTests()
+Starts an isolated test server on port 3198 and simulates realistic citizen workflows:
+1. Master Data Taxonomies: Fetches all qualifications, branches, durations, domains, states, and districts.
+2. Public Internship Application Wizard: Tests combinations across Qualifications (B.Tech, MCA, M.Tech, BCA), Branches (CSE, IT, ECE, AI/ML), Domains (AI, Cloud, Cyber, Mobile, GenAI), Durations (2M, 6M, Long Term), Score Types (CGPA, Percentage), and multipart file uploads (Resume, ID Proof).
+3. Database & Dashboard Verification for Applications: Queries SQLite `applications` table to ensure rows are stored with normalized filenames and audit timeline history, then queries GET /api/applications and GET /api/applications/:id to confirm dashboard retrieval.
+4. Public Product Presentation Proposals: Tests combinations across Company Types (Startup, MSME, Corporate), tech domains, presentation modes (Virtual, Physical, Hybrid), and pitch deck uploads.
+5. Database & Dashboard Verification for Presentations: Queries SQLite `demos` table to confirm proposal persistence and queries GET /api/demos and GET /api/demos/:id.
+6. Public Feedback Desk: Submits feedbacks across multiple categories (Internship, Training, Demos) with ratings (1-5 stars) and verifies persistence in `feedback` table and GET /api/feedback?all=true.
+7. Public Training, Events & Livestream: Explores public training listings, workshops, events, active livestream configurations, and ticker notifications.
+8. Public Certificate Verification: Validates official issued certificates via GET /api/public/verify-certificate/:certNo and verifies rejection of invalid certificates.
+
+
+========================================================================
+File Name: user_management.test.js
+========================================================================
+Description:
+Automated test suite for User Access Control, Excel Bulk Mentor Import, 4-Digit Unique Employee Code Enforcement, and Duplicate Review & Resolution Queue workflows.
+
+Method Name: runUserManagementTests()
+Executes 18 comprehensive tests:
+1. Account retrieval without exposing password hashes/salts.
+2. Creating mentor with 4-digit employee code and default password.
+3. Authenticating newly created mentor accounts.
+4. Profile and username updating.
+5. Direct password resetting to employee code.
+6. Bulk mentor import from Excel datasets with auto-password provisioning.
+7. Auto-padding 1-3 digit employee codes to 4 digits.
+8. Safe rejection of invalid/non-numeric employee codes.
+9. Revoking dashboard access upon account deletion.
+10. Protecting root Super Administrator account from deletion.
+11. Profile updates with valid 4-digit employee code.
+12. Rejecting invalid 5-digit employee codes.
+13. Duplicate employee code isolation to `mentor_reviews` on single addition.
+14. Bulk import isolating duplicate employee codes to review queue while importing unique rows.
+15. Fetching pending reviews via GET /api/admin/mentors/reviews.
+16. Resolving a review item with a new unique employee code.
+17. Dismissing single duplicate review entries.
+18. Bulk clearing all exact duplicate review entries.

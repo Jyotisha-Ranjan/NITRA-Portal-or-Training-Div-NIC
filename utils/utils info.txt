@@ -1,0 +1,56 @@
+================================================================================
+FOLDER: utils
+================================================================================
+
+================================================================================
+File Name: crypto.util.js
+================================================================================
+Description:
+Cryptographic utilities module providing salted SHA-256 password hashing, random salt generation, timing-safe equality comparison, and password policy complexity validation.
+
+Method Name: hashPassword(password, salt)
+Concatenates the plaintext password and salt string and computes a SHA-256 cryptographic digest using Node.js crypto.createHash('sha256'), returning the resulting hex digest string.
+
+Method Name: generateSalt(bytes)
+Generates cryptographically random bytes using crypto.randomBytes(bytes) (defaulting to 16 bytes) and encodes them as a 32-character hexadecimal salt string.
+
+Method Name: timingSafeEqual(a, b)
+Performs constant-time comparison of two string digests by converting them to byte Buffers and invoking crypto.timingSafeEqual(bufA, bufB), preventing timing analysis and side-channel vulnerability exploits.
+
+Method Name: validatePasswordPolicy(password)
+Validates that a password satisfies government security standards: minimum 8 characters in length, at least one uppercase letter (A-Z), at least one lowercase letter (a-z), at least one numerical digit (0-9), and at least one special character symbol (!@#$%^&*(),.?":{}|<>). Returns an evaluation object { valid: boolean, message?: string }.
+
+
+================================================================================
+File Name: idGenerator.util.js
+================================================================================
+Description:
+Concurrency-safe atomic ID sequence generation utilities for applications, training workshops, events, product presentations, and alerts.
+
+Method Name: generateAppId(dbHelper)
+Scans existing records in the applications table matching 'NITRA-INT-%', parses the numerical suffixes, increments the highest counter by one, and returns a formatted ID: NITRA-INT-YYYY-XXX (e.g. NITRA-INT-2026-006).
+
+Method Name: generateTrainingId(dbHelper)
+Queries existing records in the training table matching 'tr_%', finds the maximum numerical identifier, increments it, and returns the next formatted ID (e.g. tr_004).
+
+Method Name: generateEventId(dbHelper)
+Queries existing records in the events table matching 'ev_%', increments the maximum identifier, and returns the next formatted ID (e.g. ev_003).
+
+Method Name: generateDemoId(dbHelper)
+Queries existing records in the demos table matching 'NITRA-DEMO-%', increments the maximum numerical suffix, and returns the formatted ID: NITRA-DEMO-YYYY-XXX (e.g. NITRA-DEMO-2026-003).
+
+Method Name: generateNotificationId()
+Generates a unique notification identifier composed of a timestamp and random hex bytes: not_TIMESTAMP_RAND (e.g. not_1786948491812_a3f1).
+
+
+================================================================================
+File Name: response.util.js
+================================================================================
+Description:
+Standardized HTTP JSON response formatter helpers.
+
+Method Name: sendSuccess(res, data, statusCode)
+Formats and sends a successful JSON response with the specified HTTP status code (default 200). Ensures proper wrapping of data objects with success: true when applicable.
+
+Method Name: sendError(res, message, statusCode)
+Formats and sends a standardized JSON error response ({ error: message }) with the specified HTTP status code (default 500).

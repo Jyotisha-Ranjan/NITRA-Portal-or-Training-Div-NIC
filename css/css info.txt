@@ -1,0 +1,22 @@
+================================================================================
+FOLDER: css
+================================================================================
+
+================================================================================
+File Name: styles.css
+================================================================================
+Description:
+The core stylesheet for the NITRA Portal. Defines the global design system tokens, typography (Google Font 'Outfit'), responsive layout containers, theme variables for both Light Mode and Dark Mode, navigation header, hero banners, ticker notification ribbons, public forms, multi-step application wizards, interactive card components, badges, buttons, modals, and mobile view breakpoints.
+
+Method Name: CSS Architecture & Styling Rules
+Implements a comprehensive CSS design token system using CSS Custom Properties (:root and [data-bs-theme="dark"] / body.dark-mode). Provides atomic helper classes, button variants (.btn-primary, .btn-secondary, .btn-outline), multi-step wizard step trackers (.step-indicator), interactive hover cards (.feature-card, .event-card, .training-card), ticker animation keyframes (@keyframes marquee), image lightbox viewer styles, and mobile responsive media queries.
+
+
+================================================================================
+File Name: dashboard.css
+================================================================================
+Description:
+Specialized stylesheet for the NITRA Secure Admin Console and Role-Based Management Workspace. Contains layout definitions, sidebar navigation styling, stat cards, data tables, audit workflow drawers, filter bars, and modal controls.
+
+Method Name: Dashboard Styling Rules & Component Layouts
+Defines the two-column administrative layout grid (.admin-container), sidebar navigation links with active accent indicators (.admin-sidebar-link), statistic KPI metric cards (.stat-card, .stat-num, .stat-label), action item lists (.todo-item), styled table headers and zebra-striping (.table th, .table-minimal), workflow status pill badges, and sliding modal drawers for managing internship scrutiny and presentation evaluation.

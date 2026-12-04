@@ -1,0 +1,280 @@
+================================================================================
+FOLDER: services
+================================================================================
+
+================================================================================
+File Name: application.service.js
+================================================================================
+Description:
+Business logic layer for the Internship Application subsystem. Manages database transactions, atomic ID generation, multipart file metadata resolution (Resume and ID Proof), and audit history timeline management.
+
+Method Name: getAll()
+Queries all applications from the database ordered by appliedDate descending. Deserializes the stored JSON history array and ensures normalized idProof document references for each applicant.
+
+Method Name: getById(id)
+Retrieves a single internship application by ID, deserializing its JSON history array and resolving document paths. Returns null if not found.
+
+Method Name: createApplication(appData)
+Executes an atomic database transaction to:
+1. Generate the next sequential Application ID (NITRA-INT-YYYY-XXX) via generateAppId(tx).
+2. Store applicant details along with saved Resume and ID Proof filenames.
+3. Initialize the application's audit history log with a 'Submitted' event.
+4. Atomically insert a new announcement ticker notification alerting administrators of the new submission.
+Returns the newly created application ID.
+
+Method Name: updateStatus(appId, status, remark, mentorId, remarks)
+Executes an atomic database transaction to update an application's workflow state (e.g. Under Scrutiny, Shortlisted, Approved, Rejected, Completed), assign a faculty mentor, update administrative remarks, append a timestamped audit record to the history array, and issue a success notification.
+
+
+================================================================================
+File Name: auth.service.js
+================================================================================
+Description:
+Business logic layer for user authentication, cryptographic validation, and password modifications.
+
+Method Name: login(username, password)
+Validates presence of credentials, retrieves the user record by username from the database, hashes the supplied password with the user's stored salt, and compares hashes using constant-time timingSafeEqual(). Returns sanitized user profile details on match or an error object on failure.
+
+Method Name: changePassword(username, currentPassword, newPassword)
+Retrieves the user, verifies current password authenticity, validates the new password against complexity policy constraints (length, character classes), generates a new cryptographically secure salt, computes the new hash, and updates the database record.
+
+
+================================================================================
+File Name: demo.service.js
+================================================================================
+Description:
+Business logic layer for the Propose Product Presentation subsystem. Manages industry innovation proposals, evaluation scheduling, and technical officer assignments.
+
+Method Name: getAll()
+Retrieves all product presentation proposals ordered by requestDate descending, deserializing the JSON officers array.
+
+Method Name: getById(id)
+Retrieves a single presentation proposal by ID with deserialized officers data.
+
+Method Name: createDemo(d)
+In an atomic transaction, generates a sequential Proposal ID (NITRA-DEMO-YYYY-XXX), stores company details and pitch deck document filename, sets initial status to 'Request Submitted', and posts an alert notification.
+
+Method Name: updateDemo(id, d)
+In an atomic transaction, updates proposal evaluation status, assigned reviewing officers, presentation venue, meeting link, and recorded minutes, creating an alert notification on update.
+
+Method Name: deleteDemo(id)
+Deletes a product presentation proposal from the database by its unique identifier.
+
+
+================================================================================
+File Name: event.service.js
+================================================================================
+Description:
+Business logic layer for managing Hackathons, Conclaves, and Past Event Photo & Presentation Galleries.
+
+Method Name: getAll() / getById(id)
+Fetches all event listings or a specific event by ID, deserializing stored JSON arrays for speakers, presentations, photos, and videos.
+
+Method Name: createEvent(e)
+In an atomic transaction, generates a sequential Event ID (ev_XXX), stores event details and gallery media, and publishes an announcement notification.
+
+Method Name: updateEvent(id, e)
+Updates event schedules, description, speakers, presentations, and gallery photo albums.
+
+Method Name: deleteEvent(id)
+Deletes an event record from the database.
+
+
+================================================================================
+File Name: feedback.service.js
+================================================================================
+Description:
+Business logic layer for the Public Feedback Desk.
+
+Method Name: getAll()
+Queries and returns all public feedback submissions ordered by submission date descending.
+
+Method Name: createFeedback(f)
+Inserts a new feedback review entry containing user name, email, feedback category, rated item, star rating (1-5), experience report, suggestions, and current date.
+
+
+================================================================================
+File Name: livestream.service.js
+================================================================================
+Description:
+Business logic layer for Live Webcast broadcasting configurations and metadata.
+
+Method Name: getAll()
+Retrieves all configured live stream webcast broadcasts ordered by identifier, formatting active database integer flags into boolean values.
+
+Method Name: getById(id)
+Fetches a specific live stream webcast record by its identifier.
+
+Method Name: create(s)
+Inserts a new livestream broadcast record into the database table with title, description, speaker, YouTube embed URL, schedule timings, active status, and thumbnail.
+
+Method Name: update(id, s)
+Updates an existing livestream broadcast record by identifier with modified title, speaker, YouTube URL, description, and active status flag.
+
+Method Name: delete(id)
+Removes a livestream broadcast record from the database table by its identifier.
+
+Method Name: getLivestream() / updateLivestream(s)
+Maintains backward compatibility by proxying calls to multi-video list operations.
+
+
+================================================================================
+File Name: masterData.service.js
+================================================================================
+Description:
+Business logic layer for Master Data management and centralized taxonomy configurations.
+
+Method Name: getAll()
+Retrieves all master categories (qualifications, branches, technologies, durations, districts, states, mentors) by deserializing JSON strings from the master_data table.
+
+Method Name: addItem(type, name)
+Appends a new active item object ({ id, name, active: true }) into the specified master category list JSON and updates the database.
+
+Method Name: toggleItem(type, id, active)
+Locates an item by ID within a master category list and updates its active boolean flag.
+
+Method Name: editItem(type, id, newName)
+Locates an item by ID within a master category list (e.g. durations, technologies, branches) and updates its display name string in the database.
+
+Method Name: deleteItem(type, id)
+Locates an item by ID within a master category list and removes it from the array, saving the updated list to the database.
+
+Method Name: saveAll(data)
+Batch updates all master data category lists within an atomic database transaction.
+
+
+================================================================================
+File Name: notification.service.js
+================================================================================
+Description:
+Business logic layer for Announcement Ticker Alerts and broadcast notices.
+
+Method Name: getAll()
+Retrieves all notifications ordered by date descending.
+
+Method Name: createNotification(text, type)
+Generates a unique notification ID (not_TIMESTAMP_RAND) and stores the alert text, date, and type (info, success, alert).
+
+Method Name: deleteNotification(id)
+Deletes a notification from the database by ID.
+
+
+================================================================================
+File Name: settings.service.js
+================================================================================
+Description:
+Business logic layer for global portal settings and external portal redirects.
+
+Method Name: getSettings()
+Retrieves the portal settings record (ID 1) from the database.
+
+Method Name: updateSettings(digitalIndiaUrl)
+Updates global settings parameters including the Digital India Internship Portal redirect URL.
+
+
+================================================================================
+File Name: system.service.js
+================================================================================
+Description:
+Business logic layer for system administrative maintenance (Database Snapshot Backup and Safe Restore).
+
+Method Name: getBackupPath()
+Returns the absolute filesystem path to the active SQLite database file for streaming downloads.
+
+Method Name: restoreDatabase(tempFilePath)
+Executes safe database replacement:
+1. Drains and closes active SQLite database connections via dbHelper.close().
+2. Overwrites the active database file with the uploaded backup file.
+3. Cleans up the temporary upload file.
+4. Reconnects and verifies database integrity via dbHelper.connect() and test query execution.
+
+
+================================================================================
+File Name: training.service.js
+================================================================================
+Description:
+Business logic layer for Training Programs, technical workshops, and attendee self-registration.
+
+Method Name: getAll() / getById(id)
+Retrieves all training programs or a specific training program by ID, deserializing the JSON registrations roster array.
+
+Method Name: createTraining(t)
+In an atomic transaction, generates a sequential Training ID (tr_XXX), stores workshop schedules, venue, mode, brochure, and publishes a notification alert.
+
+Method Name: updateTraining(id, t)
+Updates workshop metadata, schedule, eligibility, max capacity, or brochure file.
+
+Method Name: deleteTraining(id)
+Deletes a training workshop record from the database.
+
+Method Name: registerAttendee(trainingId, email)
+Adds an attendee's email address to the training's registrations array without creating duplicates, and updates the database record.
+
+
+================================================================================
+File Name: health_metrics.service.js
+================================================================================
+Description:
+Real-time system telemetry and deep diagnostics service providing Server Status, CPU/System Load, Percentage of Storage Used, and Subsystem Broken Component & Logic Health Checks.
+
+Method Name: getServerStatus()
+Collects server online status, uptime calculations, Node.js version, platform, PID, environment, port, and V8 memory heap statistics (RSS, heapTotal, heapUsed, external).
+
+Method Name: getSystemLoad()
+Samples CPU utilization across cores, retrieves CPU model, measures system total/free/used RAM, load rating (Optimal/Moderate/High), and process CPU user/system times.
+
+Method Name: getStorageMetrics()
+Computes disk total, free, and used space alongside percentage of storage used using native statfs metrics. Computes SQLite database file and WAL sizes, and recursively scans uploads directories (Resumes, ID Proofs, Decks).
+
+Method Name: checkComponentLogicHealth()
+Executes active operational integrity verification across all 8 core subsystems (Database Engine, Schema & Tables, Cryptographic Auth, Input Validation & Sanitization, Internship Workflows, Product Presentations, Training & Events, File System & Storage), reporting status and flagging any broken components or logic errors.
+
+Method Name: getComprehensiveHealthReport()
+Aggregates server status, load, storage %, and component diagnostics into a consolidated telemetry report.
+
+
+================================================================================
+File Name: mentor.service.js
+================================================================================
+Description:
+Business logic layer for Institutional Mentors, Excel/CSV bulk import/export, unique employee code enforcement, and Duplicate Review & Resolution Queue management.
+
+Method Name: bulkImportMentors(fileBuffer, parsedRows)
+Parses uploaded Excel buffer or JSON rows. Validates and auto-pads 4-digit employee codes. Detects duplicate employee codes against active accounts and isolates conflicting records into mentor_reviews while provisioning all non-conflicting mentors.
+
+Method Name: addMentor(data)
+Validates 4-digit employee code uniqueness. If a duplicate employee code exists, isolates the entry to the mentor_reviews table. Otherwise, provisions the mentor into master_data and users tables.
+
+Method Name: getPendingReviews()
+Retrieves all pending duplicate mentor reviews from the mentor_reviews table ordered by created_at descending.
+
+Method Name: resolveReview(reviewId, newEmpCode, name, designation)
+Validates that newEmpCode is unique and valid (4-digit), provisions the mentor account, and deletes the resolved review record.
+
+Method Name: deleteReview(reviewId)
+Dismisses and deletes an individual review record from mentor_reviews.
+
+Method Name: clearExactDuplicates()
+Deletes all review records flagged as exact duplicates (both name and employee code matched an existing account).
+
+
+================================================================================
+File Name: user.service.js
+================================================================================
+Description:
+User access control and account provisioning service managing credential hashing, role updates, and employee code uniqueness.
+
+Method Name: getUsers() / getUser(username)
+Retrieves all users or a specific user account with role normalization.
+
+Method Name: createUser(userData)
+Creates a user account, verifying that employee code is a unique 4-digit number. If duplicate code is found, isolates the entry into the mentor_reviews table.
+
+Method Name: updateUser(username, updateData)
+Updates user username, name, designation, role, and employee code.
+
+Method Name: setUserPassword(username, newPassword)
+Updates password hash directly with newly generated salt.
+
+Method Name: deleteUser(username)
+Deletes user account with root Administrator protection.

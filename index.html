@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="NITRA - NIC Innovation, Training, Research & Advancement Portal, NIC Odisha State Centre. Learn More, Skill More, Innovate More.">
+    <title>NITRA – NIC Innovation, Training, Research & Advancement Portal</title>
+
+    <!-- Dynamic Base Path for standalone (port 5000) and reverse proxy (/nitra/) support -->
+    <script>
+        (function () {
+            var path = window.location.pathname;
+            var baseHref = path.startsWith('/nitra') ? '/nitra/' : '/';
+            var baseEl = document.createElement('base');
+            baseEl.href = baseHref;
+            document.head.appendChild(baseEl);
+        })();
+    </script>
+
+    <!-- Website Icon (Favicon) -->
+    <link rel="icon" type="image/png" href="assets/images/nitra-logo.png">
+    <link rel="shortcut icon" type="image/png" href="assets/images/nitra-logo.png">
+
+    <!-- External CSS dependencies -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="bootstrap.min.css">
+    <link rel="stylesheet" href="/nitra/css/styles.css?v=4.5">
+    <link rel="stylesheet" href="/nitra/css/dashboard.css?v=4.5">
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Header -->
+        <header>
+            <div class="header-top-wrapper border-bottom w-100">
+                <div class="header-top container-fluid px-3 px-md-4">
+                    <div class="logo-container d-flex align-items-center">
+                        <a href="#home" class="d-flex align-items-center text-decoration-none" aria-label="NITRA Home">
+                            <img src="assets/images/nitra-logo.png" alt="NITRA Logo" class="logo-nitra img-fluid">
+                            <div class="logo-text-block border-start border-2 border-primary ps-2 ps-md-3 ms-2 ms-md-3">
+                                <h1 class="logo-brand-title mb-0 fw-bold text-primary text-uppercase tracking-wider">NITRA</h1>
+                                <p class="logo-brand-subtitle mb-0 text-secondary fw-semibold text-uppercase">NIC Innovation, Training, Research &amp; Advancement Portal</p>
+                                <p class="logo-brand-meta mb-0 text-muted">NIC Odisha State Centre | Government of India</p>
+                            </div>
+                        </a>
+                    </div>
+
+                    <div class="header-controls d-flex align-items-center gap-2">
+                        <!-- Mobile Search Toggle Button (visible <= 768px) -->
+                        <button type="button" class="btn btn-sm btn-outline-secondary px-2 d-md-none search-toggle-btn"
+                            id="mobile-search-toggle" aria-label="Toggle Search" aria-expanded="false" title="Search">
+                            <i class="fas fa-search"></i>
+                        </button>
+
+                        <!-- Global Search Form -->
+                        <form class="search-form position-relative" id="global-search-form">
+                            <input type="search" id="global_search_input"
+                                class="search-input form-control rounded-pill ps-5" placeholder="Search ID, domain...">
+                            <button type="submit"
+                                class="position-absolute start-0 top-50 translate-middle-y ms-3 border-0 bg-transparent p-0"
+                                aria-label="Submit Search">
+                                <i class="fas fa-search text-muted"></i>
+                            </button>
+                        </form>
+
+                        <!-- Theme Toggle -->
+                        <button id="theme-toggle" class="btn btn-sm btn-outline-secondary px-2"
+                            title="Toggle Light/Dark Theme" aria-label="Toggle Light/Dark Theme">
+                            <i class="fas fa-moon"></i>
+                        </button>
+
+                        <!-- Secure login shortcut -->
+                        <a href="#admin" class="btn btn-sm btn-primary px-3" id="header-login-btn" aria-label="Login">
+                            <i class="fas fa-user-shield"></i> <span id="header-login-text">Login</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Public Navigation -->
+            <div class="nav-bar-wrapper w-100">
+                <div class="nav-bar container-fluid px-3 px-md-4" id="main-nav-bar">
+                    <button class="mobile-menu-btn d-lg-none btn btn-outline-secondary border-0 my-2"
+                        id="mobile-menu-btn" aria-label="Toggle Navigation Menu">
+                        <i class="fas fa-bars me-1"></i> <span class="fw-semibold">Menu</span>
+                    </button>
+                    <nav class="nav-list-wrapper" id="nav-list-wrapper">
+                        <ul class="nav-list list-unstyled mb-0 py-2">
+                            <li><a href="#home" class="nav-link">Home</a></li>
+                            <li><a href="#internships" class="nav-link">Internships</a></li>
+                            <li class="nav-item dropdown">
+                                <a href="javascript:void(0)"
+                                    class="nav-link dropdown-toggle d-flex align-items-center gap-1"
+                                    id="trainingDropdown" role="button" aria-expanded="false">
+                                    Training Programmes <i class="fas fa-chevron-down ms-1"
+                                        style="font-size: 10px;"></i>
+                                </a>
+                                <ul class="dropdown-menu shadow" aria-labelledby="trainingDropdown">
+                                    <li><a class="dropdown-item" href="#bootcamp" onclick="closeNavbarDropdowns()"><i
+                                                class="fas fa-laptop-code me-2 text-primary"></i>Bootcamp</a></li>
+                                    <li><a class="dropdown-item" href="#inhouse-training"
+                                            onclick="closeNavbarDropdowns()"><i
+                                                class="fas fa-chalkboard-teacher me-2 text-info"></i>Inhouse
+                                            Training</a></li>
+                                </ul>
+                            </li>
+                            <li><a href="#events" class="nav-link">Events</a></li>
+                            <li class="nav-item dropdown">
+                                <a href="javascript:void(0)"
+                                    class="nav-link dropdown-toggle d-flex align-items-center gap-1"
+                                    id="presentationsDropdown" role="button" aria-expanded="false">
+                                    Product Presentations <i class="fas fa-chevron-down ms-1"
+                                        style="font-size: 10px;"></i>
+                                </a>
+                                <ul class="dropdown-menu shadow" aria-labelledby="presentationsDropdown">
+                                    <li><a class="dropdown-item" href="#presentations"
+                                            onclick="closeNavbarDropdowns()"><i
+                                                class="fas fa-file-powerpoint me-2 text-primary"></i>Propose Product
+                                            Presentation</a></li>
+                                    <li><a class="dropdown-item" href="#track-presentation"
+                                            onclick="closeNavbarDropdowns()"><i
+                                                class="fas fa-search-location me-2 text-info"></i>Track Application</a>
+                                    </li>
+                                </ul>
+                            </li>
+                            <li><a href="#live-stream" class="nav-link">Live Programs</a></li>
+                            <li><a href="#feedback" class="nav-link">Feedback</a></li>
+                            <li><a href="#about" class="nav-link">About NITRA</a></li>
+                            <li><a href="#contact" class="nav-link">Contact</a></li>
+                        </ul>
+                    </nav>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Workspace -->
+        <main id="main-content" class="container-fluid px-0 py-3">
+            <!-- Dynamic SPA templates injected here by components.js -->
+        </main>
+
+        <!-- Footer -->
+        <footer>
+            <div class="footer-grid container-fluid px-3 px-md-4">
+                <div>
+                    <h4 class="text-white">NITRA - NIC Odisha State Centre</h4>
+                    <p class="text-sm text-white margin-top-xs">
+                        An initiative of the Training Division, National Informatics Centre, Ministry of Electronics &
+                        Information Technology, Government of India.
+                    </p>
+                    <div class="footer-nic-block">
+                        <img src="assets/images/nic-logo.png" alt="NIC Footer Logo" class="footer-nic-logo">
+                        <span class="text-xs text-white">Designed & Developed by NIC Odisha State Centre</span>
+                    </div>
+                </div>
+                <div>
+                    <h4 class="text-white">Quick Links</h4>
+                    <ul class="list-unstyled text-sm" style="line-height: 2;">
+                        <li><a href="#internships" class="text-white">Explore Internships</a></li>
+                        <li><a href="#training" class="text-white">Workshops & Trainings</a></li>
+                        <li><a href="#presentations" class="text-white">Product Presentations</a></li>
+                        <li><a href="#feedback" class="text-white">Feedback Survey</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="text-white">Policy Directives</h4>
+                    <ul class="list-unstyled text-sm" style="line-height: 2;">
+                        <li><a href="#about" class="text-white">About NITRA</a></li>
+                        <li><a href="#contact" class="text-white">Contact Desk</a></li>
+                        <li><a href="https://www.nic.in" target="_blank" class="text-white">NIC National Portal</a></li>
+                        <li><a href="https://meity.gov.in" target="_blank" class="text-white">MeitY Website</a></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div
+                class="footer-bottom-bar border-top container-fluid px-3 px-md-4 pad-top-sm text-center text-xs text-white pt-3 mt-4">
+                &copy; 2026 National Informatics Centre, Odisha State Centre. All rights reserved. &nbsp;|&nbsp; Ver
+                2.0.1 (NITRA SPA)
+            </div>
+        </footer>
+    </div>
+
+    <!-- Bootstrap & Core Scripts -->
+    <script defer src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+        integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+        crossorigin="anonymous"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="js/db.js?v=4.5"></script>
+    <script src="js/auth.js?v=4.4"></script>
+    <script src="js/router.js?v=4.4"></script>
+    <script src="js/passwordValidator.js?v=4.4"></script>
+    <script src="js/components.js?v=4.5"></script>
+    <script src="js/app.js?v=4.4"></script>
+</body>
+
+</html>

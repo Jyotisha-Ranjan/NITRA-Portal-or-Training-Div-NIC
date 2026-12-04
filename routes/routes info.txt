@@ -1,0 +1,200 @@
+================================================================================
+FOLDER: routes
+================================================================================
+
+================================================================================
+File Name: index.js
+================================================================================
+Description:
+Central API Router Aggregator. Combines and mounts all feature-specific modular routers under their respective RESTful endpoint paths.
+
+Method Name: Router Mount Mapping
+Mounts sub-routers to create the complete API surface:
+- /api/auth -> auth.routes.js
+- /api/master-data -> masterData.routes.js
+- /api/applications -> application.routes.js
+- /api/training -> training.routes.js
+- /api/events -> event.routes.js
+- /api/demos -> demo.routes.js
+- /api/livestream -> livestream.routes.js
+- /api/notifications -> notification.routes.js
+- /api/settings -> settings.routes.js
+- /api/feedback -> feedback.routes.js
+- /api/system -> system.routes.js
+
+
+================================================================================
+File Name: application.routes.js
+================================================================================
+Description:
+Route definitions for the Internship Application subsystem, incorporating multipart file upload middleware for Resumes and ID Proofs.
+
+Method Name: Route Mappings
+- GET / : Fetches all internship applications.
+- GET /:id : Fetches an application by ID.
+- POST / : Submits a new internship application with multipart file parsing (uploadInternshipFiles) and input sanitization (sanitizeBody).
+- PUT /:id/status : Updates workflow status, remarks, and mentor assignment.
+
+
+================================================================================
+File Name: auth.routes.js
+================================================================================
+Description:
+Route definitions for authentication and password management with rate limiting protection.
+
+Method Name: Route Mappings
+- POST /login : Authenticates user credentials under strict rate limiting (authLimiter) and input sanitization.
+- POST /change-password : Updates user password following credential and policy verification.
+
+
+================================================================================
+File Name: demo.routes.js
+================================================================================
+Description:
+Route definitions for Propose Product Presentation proposals, incorporating pitch deck document uploads.
+
+Method Name: Route Mappings
+- GET / : Retrieves all presentation proposals.
+- GET /:id : Retrieves a specific proposal by ID.
+- POST / : Submits a new proposal with pitch deck upload (uploadPresentationFile).
+- PUT /:id : Updates proposal status, officers, venue, and meeting links.
+- DELETE /:id : Deletes a proposal record.
+
+
+================================================================================
+File Name: event.routes.js
+================================================================================
+Description:
+Route definitions for Upcoming Events, Hackathons, Conclaves, and Past Event Galleries.
+
+Method Name: Route Mappings
+- GET / : Retrieves all event listings.
+- GET /:id : Retrieves an event by ID.
+- POST / : Creates a new event record.
+- PUT /:id : Updates event details and gallery media.
+- DELETE /:id : Deletes an event record.
+
+
+================================================================================
+File Name: feedback.routes.js
+================================================================================
+Description:
+Route definitions for the Public Feedback Desk and user experience surveys.
+
+Method Name: Route Mappings
+- GET / : Retrieves all public feedback submissions.
+- POST / : Submits a new feedback rating and suggestion entry.
+
+
+================================================================================
+File Name: livestream.routes.js
+================================================================================
+Description:
+Route definitions for Live Webcast broadcasting configurations and status.
+
+Method Name: Route Mappings
+- GET / : Retrieves all configured live stream broadcast records.
+- POST /add (or POST /) : Registers a new live stream broadcast video.
+- POST /edit (or PUT /:id) : Updates live stream details by identifier.
+- POST /delete (or DELETE /:id) : Deletes a live stream record by identifier.
+- GET /:id : Fetches a single live stream record by identifier.
+
+
+================================================================================
+File Name: masterData.routes.js
+================================================================================
+Description:
+Route definitions for centralized Master Data management and taxonomies.
+
+Method Name: Route Mappings
+- GET / : Retrieves all master data categories.
+- POST /add : Adds a new item to a master category list.
+- POST /toggle : Toggles active/inactive status of an item.
+- POST /edit (or PUT /edit) : Modifies the name of an existing master category item.
+- POST /delete (or DELETE /delete) : Deletes an item from a master category list.
+- POST / : Batch updates all master data lists.
+
+
+================================================================================
+File Name: notification.routes.js
+================================================================================
+Description:
+Route definitions for announcement ticker alerts and portal broadcast notices.
+
+Method Name: Route Mappings
+- GET / : Retrieves all active announcement alerts.
+- POST / : Creates and publishes a new announcement alert.
+- DELETE /:id : Deletes an announcement alert.
+
+
+================================================================================
+File Name: settings.routes.js
+================================================================================
+Description:
+Route definitions for global portal configurations and external redirects.
+
+Method Name: Route Mappings
+- GET / : Retrieves global portal settings.
+- POST / : Updates portal settings (e.g., Digital India redirect URL).
+
+
+================================================================================
+File Name: system.routes.js
+================================================================================
+Description:
+Route definitions for System Administration maintenance operations (Health Diagnostics, Server Telemetry, Database Snapshot Backup & Restore).
+
+Method Name: Route Mappings
+- GET /health-metrics : Returns real-time server runtime status, CPU load, storage % used, and broken component diagnostics.
+- GET /status : Alias for /health-metrics.
+- GET /backup : Streams the current SQLite database binary as a downloadable backup file.
+- POST /restore : Accepts an uploaded SQLite database backup file (max 50MB) and executes database restoration.
+
+
+================================================================================
+File Name: training.routes.js
+================================================================================
+Description:
+Route definitions for Training Programs, technical workshops, and attendee self-registration.
+
+Method Name: Route Mappings
+- GET / : Retrieves all training programs.
+- GET /:id : Retrieves a training program by ID.
+- POST / : Creates a new training workshop.
+- PUT /:id : Updates an existing workshop record.
+- DELETE /:id : Deletes a workshop record.
+- POST /:id/register : Enrolls an attendee in a training session.
+
+
+================================================================================
+File Name: admin.routes.js
+================================================================================
+Description:
+Route definitions for Administrator operations including Mentor Management, Excel Bulk Import, and Duplicate Review & Resolution Queue.
+
+Method Name: Route Mappings
+- POST /mentors/bulk-import : Bulk imports mentors from uploaded Excel/CSV file, isolating duplicate employee codes.
+- GET /mentors/reviews : Retrieves list of all pending duplicate mentor reviews.
+- POST /mentors/reviews/clear-exact-duplicates : Deletes all exact duplicate review records in bulk.
+- POST /mentors/reviews/:id/resolve : Resolves a duplicate review with a new unique employee code.
+- DELETE /mentors/reviews/:id : Dismisses and deletes a single review entry.
+- POST /mentors : Adds a new mentor, isolating duplicate employee codes to the review queue.
+- PUT /mentors/:id : Updates mentor details.
+- DELETE /mentors/:id : Deletes a mentor account.
+- POST /mentors/:id/reset-password : Resets a mentor's password to their employee code.
+- POST /run-tests : Triggers automated system test harness execution.
+
+
+================================================================================
+File Name: user.routes.js
+================================================================================
+Description:
+Route definitions for User Access Control and account management.
+
+Method Name: Route Mappings
+- GET / : Retrieves all user accounts.
+- GET /:username : Retrieves user profile by username.
+- POST / : Creates a new user/mentor account, isolating duplicate employee codes to the review queue.
+- PUT /:username : Updates user profile, role, or employee code.
+- POST /:username/password : Directly sets a new password.
+- DELETE /:username : Deletes user account with root Admin protection.

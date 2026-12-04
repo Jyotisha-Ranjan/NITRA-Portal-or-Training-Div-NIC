@@ -1,0 +1,12 @@
+================================================================================
+FOLDER: js/components
+================================================================================
+
+================================================================================
+Folder Overview: components
+================================================================================
+Description:
+The components directory represents the modular frontend view component structure for the NITRA Portal Single Page Application. In production, these modular templates and view handlers are unified into js/components.js for high-performance delivery, providing all public and administrative UI controllers.
+
+Method Name: Public Component Architecture (Mapped in js/components.js)
+Provides dedicated renderers and controller handlers for the portal's public interfaces: Home View (renderHome), Internship Hub (renderInternships, renderApplyInternship, renderTrackInternship), Training Programs (renderTraining, openTrainingModal), Events & Hackathons Gallery (renderEvents, openLightbox), Propose Product Presentation (renderProductPresentation, renderTrackPresentation), Live Programs Webcast (renderLiveStream), Public Feedback Desk (renderFeedback), About NITRA (renderAbout), and Contact Desk (renderContact).

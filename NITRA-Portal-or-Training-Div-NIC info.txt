@@ -1,0 +1,59 @@
+================================================================================
+FOLDER: NITRA-Portal-or-Training-Div-NIC (Project Root)
+================================================================================
+
+================================================================================
+File Name: server.js
+================================================================================
+Description:
+The main Node.js and Express backend server entry point for the NITRA Portal. Configures core middleware (CORS, security headers, JSON/URL-encoded parsers, request logger, rate limiters), static asset serving, file upload directory creation, REST API routes mount, single-page application (SPA) fallback routing, centralized error handling, and database bootstrapping.
+
+Method Name: startServer()
+Asynchronous server startup routine. Connects to the SQLite database via database.connect(), coordinates schema migrations and seed verification via initializeDatabase(), and starts the Express HTTP server listening on the configured PORT (default 5000).
+
+Method Name: Application Pipeline & Catch-all SPA Routing
+Mounts the central API router at '/api', static file hosting for '/uploads' and client assets, and registers the wildcard fallback route (GET *) to serve index.html for HTML5 client-side hash routing.
+
+
+================================================================================
+File Name: index.html
+================================================================================
+Description:
+The primary Single Page Application (SPA) HTML shell. Defines page metadata, external stylesheets (Google Fonts Outfit, Font Awesome 6, Bootstrap 5.3), the global navigation header with NITRA brand identity, live search bar, light/dark theme toggle, mobile navigation drawer, dynamic SPA container (<main id="main-content">), Government of India / NIC Odisha footer, and script bundle loaders.
+
+Method Name: DOM Layout & SPA Injection Mount
+Provides the structural HTML shell for the application, defining semantic header, navigation, main workspace container, and footer regions. The <main id="main-content"> DOM element serves as the reactive target where client-side JavaScript components (js/components.js) render views dynamically based on URL hash changes.
+
+
+================================================================================
+File Name: package.json
+================================================================================
+Description:
+Project manifest declaring application metadata (NITRA Portal v2.0.1), execution scripts ("start", "dev", "test"), and production dependencies (express, cors, multer, sqlite3).
+
+Method Name: Scripts Configuration
+Defines npm run scripts:
+- "start": "node server.js" (starts production server)
+- "dev": "node server.js" (starts local development server)
+- "test": "node tests/api.test.js" (executes automated backend test suite)
+
+
+================================================================================
+File Name: package-lock.json
+================================================================================
+Description:
+Deterministic dependency tree lockfile recording exact installed versions and integrity hashes for all npm packages and sub-dependencies.
+
+
+================================================================================
+File Name: .gitignore
+================================================================================
+Description:
+Git configuration file specifying intentionally untracked paths and directories to ignore in version control, such as node_modules, system temporary files, and local logs.
+
+
+================================================================================
+File Name: nitra.db / nitra.db-wal / nitra.db-shm
+================================================================================
+Description:
+The active embedded SQLite relational database binary storage files. Operating with Write-Ahead Logging (WAL) and Shared Memory (-shm) enabled for high-concurrency read/write transactions across all portal services.

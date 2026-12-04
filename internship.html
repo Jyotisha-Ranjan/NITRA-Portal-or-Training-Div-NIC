@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NITRA Internship & Tracking Desk | National Informatics Centre</title>
+    <!-- Website Icon (Favicon) -->
+    <link rel="icon" type="image/png" href="assets/images/nitra-logo.png">
+    <link rel="shortcut icon" type="image/png" href="assets/images/nitra-logo.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="bootstrap.min.css">
+    <link rel="stylesheet" href="css/styles.css">
+    <style>
+        .intern-login-container {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 1.75rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+            height: 100%;
+        }
+        .intern-login-container h4 {
+            color: #fff;
+            font-weight: 700;
+            margin-bottom: 1.25rem;
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+        .intern-login-container h4 i {
+            color: #3b82f6;
+        }
+        .forgot-link {
+            display: inline-block;
+            margin-top: 0.85rem;
+            color: #60a5fa;
+            text-decoration: none;
+            font-size: 0.88rem;
+            transition: color 0.2s;
+        }
+        .forgot-link:hover {
+            color: #93c5fd;
+            text-decoration: underline;
+        }
+        .modal-otp-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(6px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            padding: 1rem;
+        }
+        .modal-otp-overlay.show {
+            display: flex;
+        }
+    </style>
+</head>
+<body class="bg-dark text-light">
+    <nav class="navbar navbar-expand-lg navbar-dark bg-navy border-bottom border-secondary sticky-top">
+        <div class="container">
+            <a class="navbar-brand fw-bold text-primary" href="index.html">
+                <i class="fas fa-university me-2"></i>NITRA PORTAL
+            </a>
+            <div class="ms-auto d-flex gap-2">
+                <a href="index.html#internships" class="btn btn-outline-light btn-sm"><i class="fas fa-arrow-left me-1"></i> Back to Main Portal</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container py-5">
+        <div class="row mb-4">
+            <div class="col-12 text-center">
+                <h2 class="fw-bold text-white mb-2">NITRA Internship Portal Desk</h2>
+                <p class="text-secondary">Track your application status in real-time or log in to your active intern portal.</p>
+            </div>
+        </div>
+
+        <div class="row g-4 justify-content-center">
+            <!-- Track Application Container -->
+            <div class="col-lg-6 col-md-12">
+                <div class="card glass-card p-4 h-100">
+                    <h4 class="text-white fw-bold mb-3"><i class="fas fa-search-location text-info me-2"></i> Track Application Status</h4>
+                    <p class="text-secondary text-sm mb-4">Enter your registered Application ID (e.g. NITRA-INT-2026-001) to view status timeline, scrutinization notes, and evaluation.</p>
+                    
+                    <form onsubmit="handlePublicTrack(event)" class="mb-3">
+                        <div class="input-group">
+                            <input type="text" id="trackAppId" class="form-control font-mono" placeholder="NITRA-INT-2026-XXX" style="text-transform: uppercase;" required>
+                            <button type="submit" class="btn btn-info text-white"><i class="fas fa-search me-1"></i> Track</button>
+                        </div>
+                    </form>
+                    <div id="trackResultBox" class="mt-3"></div>
+                </div>
+            </div>
+
+            <!-- Intern Login Container (Section 11.1) -->
+            <div class="col-lg-5 col-md-12">
+                <div class="intern-login-container">
+                    <h4><i class="fas fa-user-lock"></i> Intern Login</h4>
+                    <p class="text-secondary text-sm mb-3">Access daily attendance check-in/out, leave requests, and assigned project desk.</p>
+                    <div id="loginAlert" style="display: none;" class="alert alert-danger py-2 px-3 text-sm mb-3"></div>
+                    <form onsubmit="handleInternLoginForm(event)">
+                        <div class="form-group mb-3">
+                            <label class="form-label text-secondary text-sm mb-1">Application ID</label>
+                            <input type="text" id="internLoginId" class="form-control" placeholder="NITRA-INT-2026-XXX" style="text-transform: uppercase;" required>
+                        </div>
+                        <div class="form-group mb-3">
+                            <label class="form-label text-secondary text-sm mb-1">Password</label>
+                            <input type="password" id="internLoginPass" class="form-control" placeholder="Enter password" required>
+                        </div>
+                        <div class="d-grid mb-2">
+                            <button type="submit" id="btnLoginSubmit" class="btn btn-primary"><i class="fas fa-sign-in-alt me-1"></i> Login</button>
+                        </div>
+                        <div class="text-center">
+                            <a href="#" onclick="showForgotPassword(event)" class="forgot-link"><i class="fas fa-key me-1"></i> Forgot Password?</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Forgot Password Modal (Section 11.2) -->
+    <div class="modal-otp-overlay" id="forgotPassModal">
+        <div class="card glass-card p-4" style="max-width: 440px; width: 100%;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="text-white fw-bold mb-0"><i class="fas fa-key text-warning me-2"></i> Reset Password</h5>
+                <button type="button" class="btn-close btn-close-white" onclick="closeForgotPassword()"></button>
+            </div>
+
+            <!-- Step 1: Request OTP -->
+            <div id="fpStep1">
+                <p class="text-secondary text-sm mb-3">Enter your Application ID. A 6-digit OTP will be dispatched to your registered email address.</p>
+                <div id="fpAlert1" style="display:none;" class="alert alert-danger py-2 text-sm"></div>
+                <form onsubmit="handleRequestOTP(event)">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary text-sm">Application ID</label>
+                        <input type="text" id="fpAppId" class="form-control" placeholder="NITRA-INT-2026-XXX" style="text-transform: uppercase;" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" id="btnSendOTP" class="btn btn-primary"><i class="fas fa-paper-plane me-1"></i> Send OTP</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Step 2: Verify OTP & Reset Password -->
+            <div id="fpStep2" style="display: none;">
+                <p class="text-secondary text-sm mb-3">Enter the 6-digit verification OTP sent to your registered email and your new password.</p>
+                <div id="fpAlert2" style="display:none;" class="alert alert-danger py-2 text-sm"></div>
+                <form onsubmit="handleResetPasswordWithOTP(event)">
+                    <div class="mb-3">
+                        <label class="form-label text-secondary text-sm">6-Digit OTP</label>
+                        <input type="text" id="fpOtp" class="form-control font-mono" placeholder="123456" maxlength="6" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary text-sm">New Password (Min 8 characters)</label>
+                        <input type="password" id="fpNewPass" class="form-control" minlength="8" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary text-sm">Confirm New Password</label>
+                        <input type="password" id="fpConfirmPass" class="form-control" minlength="8" required>
+                    </div>
+                    <div class="d-grid">
+                        <button type="submit" id="btnResetPassSubmit" class="btn btn-success"><i class="fas fa-check me-1"></i> Reset Password & Login</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = window.location.pathname.startsWith('/nitra') ? '/nitra/api' : '/api';
+
+        async function handleInternLoginForm(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnLoginSubmit');
+            const alertBox = document.getElementById('loginAlert');
+            const appId = document.getElementById('internLoginId').value.trim().toUpperCase();
+            const pass = document.getElementById('internLoginPass').value;
+
+            btn.disabled = true;
+            alertBox.style.display = 'none';
+
+            try {
+                const res = await fetch(`${API_BASE}/intern/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'include',
+                    body: JSON.stringify({ applicationId: appId, password: pass })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Login failed');
+
+                if (data.data && data.data.token) {
+                    localStorage.setItem('nitra_intern_token', data.data.token);
+                }
+                const dest = window.location.pathname.startsWith('/nitra') ? '/nitra/intern-dashboard.html' : '/intern-dashboard.html';
+                window.location.href = dest;
+            } catch (err) {
+                alertBox.textContent = err.message;
+                alertBox.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        function showForgotPassword(e) {
+            if (e) e.preventDefault();
+            document.getElementById('forgotPassModal').classList.add('show');
+            document.getElementById('fpStep1').style.display = 'block';
+            document.getElementById('fpStep2').style.display = 'none';
+        }
+
+        function closeForgotPassword() {
+            document.getElementById('forgotPassModal').classList.remove('show');
+        }
+
+        async function handleRequestOTP(e) {
+            e.preventDefault();
+            const appId = document.getElementById('fpAppId').value.trim().toUpperCase();
+            const alertBox = document.getElementById('fpAlert1');
+            const btn = document.getElementById('btnSendOTP');
+
+            btn.disabled = true;
+            alertBox.style.display = 'none';
+
+            try {
+                const res = await fetch(`${API_BASE}/intern/forgot-password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ applicationId: appId })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to dispatch OTP');
+
+                document.getElementById('fpStep1').style.display = 'none';
+                document.getElementById('fpStep2').style.display = 'block';
+            } catch (err) {
+                alertBox.textContent = err.message;
+                alertBox.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function handleResetPasswordWithOTP(e) {
+            e.preventDefault();
+            const appId = document.getElementById('fpAppId').value.trim().toUpperCase();
+            const otp = document.getElementById('fpOtp').value.trim();
+            const newPass = document.getElementById('fpNewPass').value;
+            const confirmPass = document.getElementById('fpConfirmPass').value;
+            const alertBox = document.getElementById('fpAlert2');
+            const btn = document.getElementById('btnResetPassSubmit');
+
+            if (newPass !== confirmPass) {
+                alertBox.textContent = 'Passwords do not match.';
+                alertBox.style.display = 'block';
+                return;
+            }
+
+            btn.disabled = true;
+            alertBox.style.display = 'none';
+
+            try {
+                const res = await fetch(`${API_BASE}/intern/reset-password`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ applicationId: appId, otp, newPassword: newPass })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Password reset failed');
+
+                alert('Password reset successfully! Logging in...');
+                document.getElementById('internLoginId').value = appId;
+                document.getElementById('internLoginPass').value = newPass;
+                closeForgotPassword();
+                document.querySelector('form[onsubmit="handleInternLoginForm(event)"]').dispatchEvent(new Event('submit'));
+            } catch (err) {
+                alertBox.textContent = err.message;
+                alertBox.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+            }
+        }
+
+        async function handlePublicTrack(e) {
+            e.preventDefault();
+            const id = document.getElementById('trackAppId').value.trim().toUpperCase();
+            if (!id) return;
+            window.location.href = `index.html#track-internship?id=${encodeURIComponent(id)}`;
+        }
+    </script>
+</body>
+</html>
+

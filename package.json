@@ -1,0 +1,10 @@
+{
+  "name": "nitra-portal",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node tests/run_all_tests.js"
+  },
+  "dependencies": {
+    "compression": "^1.8.2"
+  }
+}

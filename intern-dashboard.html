@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NITRA Intern Portal | National Informatics Centre</title>
+    <!-- Website Icon (Favicon) -->
+    <link rel="icon" type="image/png" href="assets/images/nitra-logo.png">
+    <link rel="shortcut icon" type="image/png" href="assets/images/nitra-logo.png">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="css/intern-dashboard.css">
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <aside class="intern-sidebar" id="internSidebar">
+        <div class="sidebar-brand">
+            <div class="intern-avatar" id="sidebarAvatar">IN</div>
+            <div class="sidebar-brand-text">
+                <h2>NITRA Intern</h2>
+                <span>Portal Desk</span>
+            </div>
+        </div>
+
+        <ul class="sidebar-menu">
+            <li>
+                <a class="sidebar-link active" data-tab="profile" onclick="switchTab('profile')">
+                    <i class="fas fa-id-card"></i>
+                    <span>Profile</span>
+                </a>
+            </li>
+            <li>
+                <a class="sidebar-link" data-tab="attendance" onclick="switchTab('attendance')">
+                    <i class="fas fa-calendar-check"></i>
+                    <span>Attendance</span>
+                </a>
+            </li>
+            <li>
+                <a class="sidebar-link" data-tab="leave" onclick="switchTab('leave')">
+                    <i class="fas fa-file-medical"></i>
+                    <span>Leave Requests</span>
+                </a>
+            </li>
+            <li>
+                <a class="sidebar-link" data-tab="projects" onclick="switchTab('projects')">
+                    <i class="fas fa-laptop-code"></i>
+                    <span>Project & Mentor</span>
+                </a>
+            </li>
+            <li>
+                <a class="sidebar-link text-danger" onclick="handleInternLogout()">
+                    <i class="fas fa-sign-out-alt"></i>
+                    <span>Logout</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="sidebar-footer">
+            <div class="intern-user-brief">
+                <div class="intern-brief-info">
+                    <div class="intern-brief-name" id="userBriefName">Loading...</div>
+                    <div class="intern-brief-id" id="userBriefId">NITRA-INT-XXXX</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="intern-main">
+        <header class="intern-header">
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <button class="mobile-sidebar-toggle" onclick="toggleSidebar()">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div class="header-title">
+                    <h1 id="pageTitle">Intern Profile</h1>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <button class="btn-header-action" onclick="openPasswordModal()">
+                    <i class="fas fa-key"></i> Change Password
+                </button>
+                <button class="btn-header-action" onclick="handleInternLogout()">
+                    <i class="fas fa-sign-out-alt"></i> Logout
+                </button>
+            </div>
+        </header>
+
+        <div class="intern-content-body">
+            <!-- Alert Banner Container -->
+            <div id="alertContainer" style="display: none; padding: 1rem 1.25rem; border-radius: 8px; margin-bottom: 1.5rem; font-size: 0.92rem;"></div>
+
+            <!-- TAB 1: PROFILE -->
+            <section class="intern-tab-pane active" id="tab-profile">
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-user-circle"></i> Personal & Academic Details</h3>
+                        <span class="status-badge badge-approved" id="profStatus">Approved</span>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <label>Application ID</label>
+                            <div class="val font-mono" id="profAppId">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Full Name</label>
+                            <div class="val" id="profName">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Email Address</label>
+                            <div class="val" id="profEmail">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Mobile Number</label>
+                            <div class="val" id="profMobile">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Institution / College</label>
+                            <div class="val" id="profInstitution">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Branch / Specialization</label>
+                            <div class="val" id="profBranch">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Qualification</label>
+                            <div class="val" id="profQualification">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>NIC Centre / Location</label>
+                            <div class="val" id="profLocation">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-business-time"></i> Tenure & Assignment Details</h3>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <label>Duration</label>
+                            <div class="val" id="profDuration">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Start Date</label>
+                            <div class="val" id="profStartDate">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>End Date (Tentative)</label>
+                            <div class="val" id="profEndDate">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Technology Interest / Domain</label>
+                            <div class="val" id="profDomain">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Assigned Mentor</label>
+                            <div class="val" id="profMentor">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Mentor Designation</label>
+                            <div class="val" id="profMentorDesig">-</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: ATTENDANCE -->
+            <section class="intern-tab-pane" id="tab-attendance">
+                <!-- Realtime Check-in Box -->
+                <div class="attendance-action-box">
+                    <div class="clock-display">
+                        <i class="far fa-clock clock-icon"></i>
+                        <div>
+                            <div class="clock-time" id="liveClock">--:--:--</div>
+                            <div class="clock-date" id="liveDate">Loading date...</div>
+                        </div>
+                    </div>
+                    <div class="action-buttons">
+                        <button class="btn-check-in" id="btnCheckIn" onclick="recordCheckIn()">
+                            <i class="fas fa-fingerprint"></i> Check In
+                        </button>
+                        <button class="btn-check-out" id="btnCheckOut" onclick="recordCheckOut()" disabled>
+                            <i class="fas fa-door-open"></i> Check Out
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Metrics Row -->
+                <div class="metrics-row">
+                    <div class="metric-card">
+                        <div class="metric-icon-box metric-icon-blue"><i class="fas fa-calendar-alt"></i></div>
+                        <div class="metric-data">
+                            <h4 id="metricWorkingDays">0</h4>
+                            <span>Working Days</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon-box metric-icon-green"><i class="fas fa-check-circle"></i></div>
+                        <div class="metric-data">
+                            <h4 id="metricPresentDays">0</h4>
+                            <span>Present Days</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon-box metric-icon-yellow"><i class="fas fa-user-clock"></i></div>
+                        <div class="metric-data">
+                            <h4 id="metricLeaveDays">0</h4>
+                            <span>Approved Leaves</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon-box metric-icon-red"><i class="fas fa-times-circle"></i></div>
+                        <div class="metric-data">
+                            <h4 id="metricAbsentDays">0</h4>
+                            <span>Absent Days</span>
+                        </div>
+                    </div>
+                    <div class="metric-card">
+                        <div class="metric-icon-box metric-icon-blue"><i class="fas fa-chart-line"></i></div>
+                        <div class="metric-data">
+                            <h4 id="metricPercentage">0%</h4>
+                            <span>Attendance %</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Attendance Log Table -->
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-history"></i> Daily Attendance Records</h3>
+                        <button class="btn-header-action" onclick="loadAttendance()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="custom-table-container">
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Day</th>
+                                    <th>Check In</th>
+                                    <th>Check Out</th>
+                                    <th>Duration</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="attendanceTableBody">
+                                <tr>
+                                    <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Loading attendance data...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: LEAVE APPLICATION -->
+            <section class="intern-tab-pane" id="tab-leave">
+                <!-- Apply Form Card -->
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-edit"></i> Apply for Official Leave</h3>
+                    </div>
+                    <form onsubmit="handleApplyLeave(event)" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.25rem;">
+                        <div class="form-group">
+                            <label>Leave Start Date *</label>
+                            <input type="date" id="leaveStartDate" class="form-control" required onchange="updateLeaveEndDateMin()">
+                        </div>
+                        <div class="form-group">
+                            <label>Leave End Date *</label>
+                            <input type="date" id="leaveEndDate" class="form-control" required>
+                        </div>
+                        <div class="form-group" style="grid-column: 1 / -1;">
+                            <label>Reason for Leave *</label>
+                            <textarea id="leaveReason" class="form-control" placeholder="Provide clear reason for leave (medical, academic exam, personal)..." required></textarea>
+                        </div>
+                        <div style="grid-column: 1 / -1; display: flex; justify-content: flex-end;">
+                            <button type="submit" class="btn-primary" id="btnSubmitLeave">
+                                <i class="fas fa-paper-plane"></i> Submit Leave Application
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Leave History Card -->
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-list-ul"></i> Leave Request History</h3>
+                        <button class="btn-header-action" onclick="loadLeaves()">
+                            <i class="fas fa-sync-alt"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="custom-table-container">
+                        <table class="custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Applied On</th>
+                                    <th>Period (From - To)</th>
+                                    <th>Total Days</th>
+                                    <th>Reason</th>
+                                    <th>Status</th>
+                                    <th>Mentor Remarks</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="leaveTableBody">
+                                <tr>
+                                    <td colspan="7" style="text-align: center; color: var(--text-muted); padding: 2rem;">No leave records found.</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: PROJECTS & MENTOR -->
+            <section class="intern-tab-pane" id="tab-projects">
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-project-diagram"></i> Assigned Project / Task Information</h3>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item" style="grid-column: 1 / -1;">
+                            <label>Project Title / Objective</label>
+                            <div class="val" id="projTitle" style="font-size: 1.1rem; color: var(--accent-blue);">NIC Digital Governance Portal & Scalable Systems</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Technology Stack / Interest</label>
+                            <div class="val" id="projTech">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Internship Workflow Stage</label>
+                            <div class="val" id="projStage">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Target Completion Date</label>
+                            <div class="val" id="projEndDate">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass-panel">
+                    <div class="glass-panel-header">
+                        <h3><i class="fas fa-chalkboard-teacher"></i> Assigned Mentor Profile</h3>
+                    </div>
+                    <div class="info-grid">
+                        <div class="info-item">
+                            <label>Mentor Name</label>
+                            <div class="val" id="mentorName">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Designation</label>
+                            <div class="val" id="mentorDesig">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Official Email</label>
+                            <div class="val" id="mentorEmail">-</div>
+                        </div>
+                        <div class="info-item">
+                            <label>Department / State Centre</label>
+                            <div class="val">National Informatics Centre (NIC)</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Change Password Modal -->
+    <div class="intern-modal-overlay" id="passwordModal">
+        <div class="intern-modal">
+            <div class="intern-modal-header">
+                <h4><i class="fas fa-lock"></i> Change Password</h4>
+                <button class="modal-close-btn" onclick="closePasswordModal()">&times;</button>
+            </div>
+            <form onsubmit="handleChangePassword(event)">
+                <div class="intern-modal-body">
+                    <div id="passwordAlert" style="display: none; padding: 0.75rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.88rem;"></div>
+                    <div class="form-group">
+                        <label>Current Password *</label>
+                        <input type="password" id="currentPass" class="form-control" required placeholder="Enter current password">
+                    </div>
+                    <div class="form-group">
+                        <label>New Password * (Min 8 chars)</label>
+                        <input type="password" id="newPass" class="form-control" required placeholder="Enter new strong password" minlength="8">
+                    </div>
+                    <div class="form-group">
+                        <label>Confirm New Password *</label>
+                        <input type="password" id="confirmNewPass" class="form-control" required placeholder="Confirm new password" minlength="8">
+                    </div>
+                </div>
+                <div class="intern-modal-footer">
+                    <button type="button" class="btn-secondary" onclick="closePasswordModal()">Cancel</button>
+                    <button type="submit" class="btn-primary" id="btnUpdatePass">Update Password</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="js/intern-dashboard.js"></script>
+</body>
+</html>
+

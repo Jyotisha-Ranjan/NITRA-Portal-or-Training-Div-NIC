@@ -1,0 +1,258 @@
+================================================================================
+FOLDER: controllers
+================================================================================
+
+================================================================================
+File Name: application.controller.js
+================================================================================
+Description:
+HTTP request handler controller for the Internship Application subsystem. Interfaces between routing endpoints and the ApplicationService layer to process application listings, applicant details, multipart file submissions (Resume and ID Proof), and administrative workflow status updates.
+
+Method Name: getAll(req, res)
+Retrieves all internship applications from the database via applicationService.getAll() and sends the resulting list as a JSON array response to the client.
+
+Method Name: getById(req, res)
+Extracts the application ID parameter from req.params.id, queries the application service, and returns the application record JSON. If no application is found matching the ID, it returns a 404 Not Found error response.
+
+Method Name: create(req, res)
+Processes a new internship application submission. Inspects multipart uploaded files from req.files to extract generated filenames for resume and idProof (or id_proof), merges them into the payload, delegates insertion to applicationService.createApplication(), and returns the generated application ID in a success JSON response.
+
+Method Name: updateStatus(req, res)
+Processes an administrative status change for an application. Extracts status, remark, mentorId, and remarks from req.body, invokes applicationService.updateStatus() to record the state transition in the application's audit history, and returns the operation result or a 404 error if the application ID does not exist.
+
+
+================================================================================
+File Name: auth.controller.js
+================================================================================
+Description:
+HTTP request handler controller for user authentication, session verification, and password management. Connects HTTP routes to the AuthService layer.
+
+Method Name: login(req, res)
+Receives login credentials (username and password) from req.body, delegates credential verification and salted-hash evaluation to authService.login(), and returns a JSON response containing user profile details on success or an appropriate error status and message on failure.
+
+Method Name: changePassword(req, res)
+Handles password modification requests. Extracts username, currentPassword, and newPassword from req.body, calls authService.changePassword() to verify existing credentials and enforce password complexity rules, and returns a JSON success confirmation or an error response.
+
+
+================================================================================
+File Name: demo.controller.js
+================================================================================
+Description:
+HTTP request handler controller for the Propose Product Presentation subsystem. Manages incoming industry proposals, pitch deck document uploads, evaluation workflows, and administrative scheduling.
+
+Method Name: getAll(req, res)
+Fetches the complete list of submitted product presentation proposals via demoService.getAll() and returns them as a JSON response.
+
+Method Name: getById(req, res)
+Retrieves a specific product presentation proposal by ID from req.params.id. Returns the proposal details JSON or responds with a 404 Not Found if the proposal does not exist.
+
+Method Name: create(req, res)
+Handles proposal submissions from tech companies and startups. Attaches any uploaded pitch deck document filename from req.file into the data payload, invokes demoService.createDemo(), and returns the newly generated proposal ID (NITRA-DEMO-YYYY-XXX).
+
+Method Name: update(req, res)
+Updates workflow status, assigned reviewing officers, presentation venue, virtual meeting link, or recorded minutes for a proposal by passing req.params.id and req.body to demoService.updateDemo(). Returns a success response or a 404 if not found.
+
+Method Name: delete(req, res)
+Deletes a product presentation proposal record identified by req.params.id through demoService.deleteDemo() and returns a JSON confirmation of the deletion.
+
+
+================================================================================
+File Name: event.controller.js
+================================================================================
+Description:
+HTTP request handler controller for upcoming events, conclaves, hackathons, and past event galleries. Coordinates with EventService to manage event records, schedules, media, and presentations.
+
+Method Name: getAll(req, res)
+Fetches all recorded events (upcoming and completed) from eventService.getAll() and sends the array as a JSON response.
+
+Method Name: getById(req, res)
+Retrieves detailed information for an individual event matching req.params.id. Returns the event object or a 404 Not Found response if no matching event is found.
+
+Method Name: create(req, res)
+Creates a new event entry by passing req.body to eventService.createEvent(), returning a JSON response containing the newly created unique event ID.
+
+Method Name: update(req, res)
+Updates an existing event's metadata, date, venue, speakers, presentations, or photo gallery by forwarding req.params.id and req.body to eventService.updateEvent(). Returns the result or a 404 Not Found error.
+
+Method Name: delete(req, res)
+Deletes an event identified by req.params.id by invoking eventService.deleteEvent() and returns a success confirmation.
+
+
+================================================================================
+File Name: feedback.controller.js
+================================================================================
+Description:
+HTTP request handler controller for the public feedback and suggestion desk. Collects user reviews, ratings, and experience reports.
+
+Method Name: getAll(req, res)
+Retrieves all submitted feedback entries from feedbackService.getAll() ordered by submission date and returns them as a JSON list.
+
+Method Name: create(req, res)
+Receives feedback fields (name, email, category, item, rating, experience, suggestions) from req.body, invokes feedbackService.createFeedback(), and returns a JSON response containing the created record ID.
+
+
+================================================================================
+File Name: livestream.controller.js
+================================================================================
+Description:
+HTTP request handler controller for managing live event broadcasts, YouTube stream URLs, speaker info, and broadcast active status.
+
+Method Name: getAll(req, res)
+Fetches all configured live stream broadcast records and active states from livestreamService.getAll() and responds with the JSON list.
+
+Method Name: getById(req, res)
+Retrieves a specific live stream video record by its parameter ID.
+
+Method Name: create(req, res)
+Accepts new video webcast parameters (title, youtubeUrl, speaker, description, isActive) from req.body and registers the record via livestreamService.create().
+
+Method Name: update(req, res)
+Updates livestream details by ID via livestreamService.update() and returns an operation status response.
+
+Method Name: delete(req, res)
+Deletes a livestream record by ID via livestreamService.delete() and returns the outcome JSON.
+
+
+================================================================================
+File Name: masterData.controller.js
+================================================================================
+Description:
+HTTP request handler controller for centralized master data management (qualifications, engineering branches, technology domains, internship durations, districts, states, and mentors).
+
+Method Name: getAll(req, res)
+Retrieves all master data categories and options via masterDataService.getAll() and returns them as a key-value JSON object.
+
+Method Name: addItem(req, res)
+Extracts type (master category key) and name from req.body, invokes masterDataService.addItem(), and returns the newly generated item ID in a JSON response.
+
+Method Name: toggleItem(req, res)
+Toggles the active state of an item in a specific master category using type, id, and active boolean from req.body. Returns the update status or a 404 Not Found error.
+
+Method Name: editItem(req, res)
+Extracts type, id, and new name from req.body, invokes masterDataService.editItem(), and returns the update status or 404 if not found.
+
+Method Name: deleteItem(req, res)
+Extracts type and id from req.body, invokes masterDataService.deleteItem(), and returns a JSON confirmation upon deletion.
+
+Method Name: saveAll(req, res)
+Accepts an entire master data JSON payload in req.body and batch updates all category records atomically in the database via masterDataService.saveAll().
+
+
+================================================================================
+File Name: notification.controller.js
+================================================================================
+Description:
+HTTP request handler controller for announcement ticker alerts and portal broadcast messages.
+
+Method Name: getAll(req, res)
+Fetches all active announcement ticker notifications from notificationService.getAll() and returns them in reverse chronological order as a JSON array.
+
+Method Name: create(req, res)
+Extracts notification text and alert type from req.body, creates a new alert entry via notificationService.createNotification(), and returns the generated notification ID.
+
+Method Name: delete(req, res)
+Deletes a specific announcement notification matching req.params.id by calling notificationService.deleteNotification() and returns a JSON confirmation.
+
+
+================================================================================
+File Name: settings.controller.js
+================================================================================
+Description:
+HTTP request handler controller for portal administrative settings and external integration URLs (e.g. Digital India Internship Portal redirect).
+
+Method Name: getSettings(req, res)
+Fetches the global portal configuration record from settingsService.getSettings() and returns it as JSON.
+
+Method Name: updateSettings(req, res)
+Updates portal configuration settings (such as the Digital India redirect URL) via settingsService.updateSettings() and returns a success confirmation.
+
+
+================================================================================
+File Name: system.controller.js
+================================================================================
+Description:
+HTTP request handler controller for system administrative maintenance operations including server telemetry health diagnostics, binary database backup download and full database restore.
+
+Method Name: getHealthMetrics(req, res)
+Retrieves live operational server runtime status, CPU/system load metrics, percentage of storage used, and component broken logic diagnostics via healthMetricsService.getComprehensiveHealthReport(), returning a consolidated JSON report.
+
+Method Name: backup(req, res)
+Resolves the filesystem path to the current SQLite database using systemService.getBackupPath() and triggers a file download ('nitra_backup.db') over the HTTP response stream.
+
+Method Name: restore(req, res)
+Handles database restoration from an uploaded backup file (req.file). Safely disconnects the active SQLite connection, replaces the database file on disk, re-establishes connection integrity via systemService.restoreDatabase(), and returns a JSON completion status.
+
+
+================================================================================
+File Name: training.controller.js
+================================================================================
+Description:
+HTTP request handler controller for training programs, technical workshops, capacity-building sessions, and attendee self-registration.
+
+Method Name: getAll(req, res)
+Retrieves the complete list of training programs via trainingService.getAll() and returns them as a JSON array.
+
+Method Name: getById(req, res)
+Retrieves a specific training program by ID from req.params.id. Returns the program object or a 404 Not Found error.
+
+Method Name: create(req, res)
+Creates a new training workshop entry with full details and schedules by delegating req.body to trainingService.createTraining(), returning the generated ID (tr_XXX).
+
+Method Name: update(req, res)
+Updates an existing training program's schedules, venue, coordinator, brochure, or status via trainingService.updateTraining() and returns the update status.
+
+Method Name: delete(req, res)
+Deletes a training program matching req.params.id through trainingService.deleteTraining() and returns a JSON confirmation.
+
+Method Name: register(req, res)
+Processes participant self-registration by extracting the attendee's email from req.body and calling trainingService.registerAttendee(req.params.id, email). Returns registration status confirmation.
+
+
+================================================================================
+File Name: admin.controller.js
+================================================================================
+Description:
+HTTP request handler controller for administrative mentor operations, Excel import parsing, and Duplicate Review & Resolution Queue management.
+
+Method Name: bulkImportMentors(req, res)
+Accepts uploaded Excel/CSV file buffer (req.file) or parsed rows (req.body.rows), invokes mentorService.bulkImportMentors(), and returns imported count, review count, and error summary.
+
+Method Name: getMentorReviews(req, res)
+Retrieves all pending duplicate mentor reviews from mentorService.getPendingReviews().
+
+Method Name: resolveMentorReview(req, res)
+Accepts review ID from req.params.id, and new unique employee code, name, and designation from req.body. Calls mentorService.resolveReview() to provision the mentor account and clear the review record.
+
+Method Name: deleteMentorReview(req, res)
+Dismisses and deletes an individual duplicate mentor review entry by ID.
+
+Method Name: clearExactDuplicateReviews(req, res)
+Deletes all exact duplicate mentor registration entries in bulk.
+
+Method Name: addMentor(req, res) / updateMentor(req, res) / deleteMentor(req, res) / resetMentorPassword(req, res)
+Coordinates mentor addition with duplicate isolation, mentor profile updates, deletion, and employee-code-based password reset.
+
+Method Name: runAutomatedTests(req, res)
+Executes system automated test runner harness and returns structured test suite results.
+
+
+================================================================================
+File Name: user.controller.js
+================================================================================
+Description:
+HTTP request handler controller for user accounts, credentials, and access control.
+
+Method Name: getAll(req, res) / getByUsername(req, res)
+Retrieves all user accounts or an individual user profile.
+
+Method Name: create(req, res)
+Provisions a new user/mentor account, validating 4-digit employee code uniqueness and isolating duplicate codes to the mentor review queue.
+
+Method Name: update(req, res)
+Updates user username, name, designation, role, and employee code.
+
+Method Name: setPassword(req, res)
+Directly sets a new password hash for a user.
+
+Method Name: delete(req, res)
+Deletes a user account with Administrator root protection.
