@@ -1266,6 +1266,21 @@ async function renderApplyInternship(params = {}) {
     ]);
     const editId = (params && (params.edit || params.id)) ? (params.edit || params.id).trim().toUpperCase() : "";
 
+    if (!editId && typeof hasAcceptedInternshipTerms === 'function' && !hasAcceptedInternshipTerms()) {
+        openInternshipTermsModal(
+            document.activeElement,
+            () => renderApplyInternship(params),
+            () => {
+                if (typeof router !== 'undefined' && typeof router.navigateTo === 'function') {
+                    router.navigateTo("#internships");
+                } else {
+                    window.location.hash = "#internships";
+                }
+            }
+        );
+        return;
+    }
+
     let existingApp = null;
     if (editId) {
         existingApp = await db.getApplicationById(editId);
@@ -4633,6 +4648,21 @@ async function renderProductPresentation(params = {}) {
     const mainContainer = document.getElementById("main-content");
     const mData = await db.getMasterData();
     const editId = (params && (params.edit || params.id)) ? (params.edit || params.id).trim().toUpperCase() : "";
+
+    if (!editId && typeof hasAcceptedInternshipTerms === 'function' && !hasAcceptedInternshipTerms()) {
+        openInternshipTermsModal(
+            document.activeElement,
+            () => renderApplyInternship(params),
+            () => {
+                if (typeof router !== 'undefined' && typeof router.navigateTo === 'function') {
+                    router.navigateTo("#internships");
+                } else {
+                    window.location.hash = "#internships";
+                }
+            }
+        );
+        return;
+    }
 
     let existingDemo = null;
     if (editId) {
@@ -15807,6 +15837,12 @@ async function navigateToInternshipForm(e) {
         e.preventDefault();
     }
 
+    if (!hasAcceptedInternshipTerms()) {
+        const opener = (e && e.currentTarget) ? e.currentTarget : document.activeElement;
+        openInternshipTermsModal(opener, () => navigateToInternshipForm());
+        return;
+    }
+
     if (window.location.hash !== "#apply-internship") {
         if (typeof router !== 'undefined' && typeof router.navigateTo === 'function') {
             router.navigateTo("#apply-internship");
@@ -15843,6 +15879,424 @@ window.prevStep = prevStep;
 window.saveInternshipDraft = saveInternshipDraft;
 window.restoreInternshipDraft = restoreInternshipDraft;
 window.submitFinalApplication = handleInternshipSubmit;
+
+// ============================================================================
+// INTERNSHIP TERMS & CONDITIONS POP-UP + NOC FORMAT DOWNLOAD
+// Draft text to be approved by the department.
+// ============================================================================
+const INTERNSHIP_TERMS_VERSION = "1.0";
+const INTERNSHIP_TERMS_STORAGE_KEY = "nitra_intern_terms_accepted";
+const INTERNSHIP_TERMS_RULES = [
+    {
+        title: "Eligibility",
+        text: "Only students currently enrolled in a recognised institution are eligible. A valid NOC from your institution is required."
+    },
+    {
+        title: "Accuracy",
+        text: "All details and documents submitted must be true and correct. False information will lead to rejection or cancellation at any stage."
+    },
+    {
+        title: "Selection",
+        text: "Applying does not guarantee selection. NIC's decision is final."
+    },
+    {
+        title: "NOC",
+        text: "A signed and stamped NOC from your college (in the NIC format provided, or your college's own format) must be produced before joining."
+    },
+    {
+        title: "Attendance and working hours",
+        text: "Interns must follow the NIC office working hours, carry their ID card, and maintain the minimum attendance required for the certificate."
+    },
+    {
+        title: "Certificate",
+        text: "The completion certificate is issued only after full completion of the internship, satisfactory attendance and the mentor's final evaluation."
+    },
+    {
+        title: "Confidentiality",
+        text: "Government data, source code, credentials and documents must not be shared, copied or disclosed during or after the internship."
+    },
+    {
+        title: "Intellectual property",
+        text: "All work done during the internship belongs to NIC and the Government of India. It must not be published or claimed as personal work without written permission."
+    },
+    {
+        title: "Conduct and IT security",
+        text: "Interns must follow NIC IT security and acceptable-use policies. No unauthorised software, devices or network access."
+    },
+    {
+        title: "Use of NIC name and logo",
+        text: "The NIC name and logo must not be used on personal or social media posts without written permission."
+    },
+    {
+        title: "Responsibility",
+        text: "Interns are responsible for their own health, safety, conveyance and belongings. NIC accepts no liability for accidents, loss or damage."
+    },
+    {
+        title: "Termination",
+        text: "NIC may end the internship at any time for misconduct, repeated absence or breach of these rules."
+    },
+    {
+        title: "No employment",
+        text: "The internship does not give any right or claim to future employment at NIC or the Government."
+    }
+];
+
+let _termsModalOpener = null;
+let _termsModalOnProceed = null;
+let _termsModalOnCancel = null;
+let _termsModalPrevOverflow = "";
+let _termsModalKeyHandler = null;
+
+function hasAcceptedInternshipTerms() {
+    try {
+        const raw = sessionStorage.getItem(INTERNSHIP_TERMS_STORAGE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        return Boolean(parsed && parsed.accepted === true && parsed.version === INTERNSHIP_TERMS_VERSION);
+    } catch (err) {
+        return false;
+    }
+}
+
+function saveInternshipTermsAcceptance() {
+    try {
+        sessionStorage.setItem(
+            INTERNSHIP_TERMS_STORAGE_KEY,
+            JSON.stringify({
+                accepted: true,
+                version: INTERNSHIP_TERMS_VERSION,
+                timestamp: new Date().toISOString()
+            })
+        );
+    } catch (err) {
+        // Storage blocked; visitor will be asked again next time
+    }
+}
+
+function openInternshipTermsModal(openerEl, onProceed, onCancel) {
+    _termsModalOpener = openerEl || document.activeElement;
+    _termsModalOnProceed = typeof onProceed === 'function' ? onProceed : null;
+    _termsModalOnCancel = typeof onCancel === 'function' ? onCancel : null;
+
+    const existing = document.getElementById("internship-terms-modal-backdrop");
+    if (existing) existing.remove();
+
+    const rulesHtml = INTERNSHIP_TERMS_RULES.map((rule) => (
+        `<li class="terms-modal-rule-item"><strong>${escapeHtml(rule.title)}:</strong> ${escapeHtml(rule.text)}</li>`
+    )).join("");
+
+    const backdrop = document.createElement("div");
+    backdrop.id = "internship-terms-modal-backdrop";
+    backdrop.className = "terms-modal-backdrop";
+    backdrop.setAttribute("role", "presentation");
+
+    backdrop.innerHTML = `
+        <div class="terms-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="terms-modal-title" tabindex="-1">
+            <div class="terms-modal-header">
+                <div class="terms-modal-header-text">
+                    <h2 id="terms-modal-title" class="terms-modal-title">Internship Terms and Conditions</h2>
+                    <p class="terms-modal-subtitle">Please read carefully before applying</p>
+                </div>
+                <button type="button" class="terms-modal-close-btn" aria-label="Close Terms and Conditions" onclick="closeInternshipTermsModal(true)">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="terms-modal-body">
+                <div class="terms-modal-notice" role="note">
+                    <i class="fas fa-exclamation-circle" aria-hidden="true"></i>
+                    <div>
+                        <strong>No Stipend:</strong> This is an unpaid internship. No stipend, allowance, travel, food or accommodation will be provided by NIC.
+                    </div>
+                </div>
+
+                <h3 class="terms-modal-section-title">Rules and Regulations</h3>
+                <ol class="terms-modal-rules-list">
+                    ${rulesHtml}
+                </ol>
+
+                <div class="terms-modal-noc-box">
+                    <h3 class="terms-modal-section-title">No Objection Certificate (NOC)</h3>
+                    <p class="terms-modal-noc-desc">
+                        A signed and stamped NOC from your college or institution is mandatory before joining the internship. Download the standard format below if your institution does not have its own format.
+                    </p>
+                    <button type="button" class="btn btn-outline-primary terms-modal-noc-btn" onclick="downloadNocFormatDocx()">
+                        <i class="fas fa-file-word me-2" aria-hidden="true"></i>Download NOC Format
+                    </button>
+                    <p class="terms-modal-noc-note">
+                        Get the NOC signed and stamped by your college or institution. Keep the soft copy ready before you join.
+                    </p>
+                </div>
+
+                <div class="terms-modal-noc-box" style="margin-top: 1rem;">
+                    <h3 class="terms-modal-section-title">Documents Required</h3>
+                    <ul class="terms-modal-rules-list" style="margin-bottom: 0;">
+                        <li class="terms-modal-rule-item">No Objection Certificate (NOC)</li>
+                        <li class="terms-modal-rule-item">College ID</li>
+                        <li class="terms-modal-rule-item">Driving License / PAN Card / Voter ID Card</li>
+                        <li class="terms-modal-rule-item" style="margin-bottom: 0;">Resume</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="terms-modal-footer">
+                <label class="terms-modal-checkbox-label" for="terms-modal-agree-checkbox">
+                    <input type="checkbox" id="terms-modal-agree-checkbox" class="terms-modal-checkbox" onchange="handleTermsCheckboxChange(this)" />
+                    <span>I have read and agree to the Terms and Conditions</span>
+                </label>
+                <div class="terms-modal-actions">
+                    <button type="button" class="btn btn-outline-secondary terms-modal-cancel-btn" onclick="closeInternshipTermsModal(true)">Cancel</button>
+                    <button type="button" id="terms-modal-proceed-btn" class="btn btn-primary terms-modal-proceed-btn" disabled aria-disabled="true" onclick="proceedFromInternshipTerms()">Proceed to Apply</button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    backdrop.addEventListener("click", (evt) => {
+        if (evt.target === backdrop) {
+            closeInternshipTermsModal(true);
+        }
+    });
+
+    document.body.appendChild(backdrop);
+
+    _termsModalPrevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const dialog = backdrop.querySelector(".terms-modal-dialog");
+    const closeBtn = backdrop.querySelector(".terms-modal-close-btn");
+    if (closeBtn) {
+        closeBtn.focus();
+    } else if (dialog) {
+        dialog.focus();
+    }
+
+    _termsModalKeyHandler = function(evt) {
+        if (evt.key === "Escape") {
+            evt.preventDefault();
+            closeInternshipTermsModal(true);
+            return;
+        }
+        if (evt.key === "Tab" && dialog) {
+            const focusable = dialog.querySelectorAll(
+                'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+            );
+            if (!focusable.length) return;
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (evt.shiftKey) {
+                if (document.activeElement === first || !dialog.contains(document.activeElement)) {
+                    evt.preventDefault();
+                    last.focus();
+                }
+            } else {
+                if (document.activeElement === last || !dialog.contains(document.activeElement)) {
+                    evt.preventDefault();
+                    first.focus();
+                }
+            }
+        }
+    };
+    document.addEventListener("keydown", _termsModalKeyHandler);
+}
+
+function closeInternshipTermsModal(isCancelled = true) {
+    const backdrop = document.getElementById("internship-terms-modal-backdrop");
+    if (backdrop) {
+        backdrop.remove();
+    }
+    document.body.style.overflow = _termsModalPrevOverflow || "";
+
+    if (_termsModalKeyHandler) {
+        document.removeEventListener("keydown", _termsModalKeyHandler);
+        _termsModalKeyHandler = null;
+    }
+
+    const cancelCb = _termsModalOnCancel;
+    const opener = _termsModalOpener;
+    _termsModalOnProceed = null;
+    _termsModalOnCancel = null;
+    _termsModalOpener = null;
+
+    if (isCancelled && typeof cancelCb === 'function') {
+        cancelCb();
+    } else if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+        opener.focus();
+    }
+}
+
+function handleTermsCheckboxChange(checkbox) {
+    const proceedBtn = document.getElementById("terms-modal-proceed-btn");
+    if (!proceedBtn) return;
+    const isChecked = Boolean(checkbox && checkbox.checked);
+    proceedBtn.disabled = !isChecked;
+    proceedBtn.setAttribute("aria-disabled", String(!isChecked));
+}
+
+function proceedFromInternshipTerms() {
+    const checkbox = document.getElementById("terms-modal-agree-checkbox");
+    if (!checkbox || !checkbox.checked) return;
+
+    saveInternshipTermsAcceptance();
+    const proceedCb = _termsModalOnProceed;
+    closeInternshipTermsModal(false);
+
+    if (typeof proceedCb === 'function') {
+        proceedCb();
+    } else {
+        navigateToInternshipForm();
+    }
+}
+
+function downloadNocFormatDocx() {
+    const htmlContent = `<!DOCTYPE html>
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head>
+    <meta charset="utf-8">
+    <title>NITRA NOC Format</title>
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 2cm;
+        }
+        body {
+            font-family: "Times New Roman", Times, serif;
+            font-size: 12pt;
+            line-height: 1.55;
+            color: #000000;
+            margin: 0;
+            padding: 0;
+        }
+        .letterhead-note {
+            text-align: center;
+            font-style: italic;
+            font-size: 10.5pt;
+            color: #333333;
+            margin-bottom: 16pt;
+        }
+        .meta-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 18pt;
+        }
+        .meta-table td {
+            font-size: 11.5pt;
+            padding: 2pt 0;
+        }
+        .doc-title {
+            text-align: center;
+            font-size: 14pt;
+            font-weight: bold;
+            text-decoration: underline;
+            letter-spacing: 0.5pt;
+            margin: 12pt 0 18pt 0;
+        }
+        .addressee {
+            margin-bottom: 14pt;
+        }
+        .subject-line {
+            font-weight: bold;
+            margin-bottom: 14pt;
+        }
+        .body-para {
+            text-align: justify;
+            margin-bottom: 12pt;
+        }
+        .signature-block {
+            margin-top: 28pt;
+        }
+        .sig-row {
+            margin-bottom: 8pt;
+        }
+        .seal-note {
+            margin-top: 22pt;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="letterhead-note">(To be printed on the official letterhead of the Institution / College / University)</div>
+
+    <table class="meta-table">
+        <tr>
+            <td style="text-align: left;">Ref No.: ________________________</td>
+            <td style="text-align: right;">Date: ________________________</td>
+        </tr>
+        <tr>
+            <td style="text-align: left;">Place: ________________________</td>
+            <td></td>
+        </tr>
+    </table>
+
+    <div class="doc-title">NO OBJECTION CERTIFICATE</div>
+
+    <div class="addressee">
+        To,<br>
+        The State Informatics Officer,<br>
+        National Informatics Centre, Odisha State Centre,<br>
+        Sachivalaya Marg, Unit-IV,<br>
+        Bhubaneswar - 751001, Odisha.
+    </div>
+
+    <div class="subject-line">
+        Subject: No Objection Certificate for Internship / Training at NIC Odisha State Centre under NITRA
+    </div>
+
+    <p class="body-para">
+        This is to certify that this Institution / University has no objection to the application of Mr./Ms. ____________________________
+        (Enrollment / Registration / Roll No. ____________________), a bona fide student of ____________________________ (Course / Branch)
+        in the ____________ Semester / Year at ____________________________ (Name of College / University), to undertake Internship / Training
+        at the National Informatics Centre (NIC), Odisha State Centre, Bhubaneswar, for the period from ____________ to ____________,
+        subject to academic requirements of the institution.
+    </p>
+
+    <p class="body-para">
+        We understand that the internship is unpaid and that NIC will not provide any stipend, allowance, travel, food or accommodation.
+        The student remains responsible for following the rules of NIC during the internship, and the Institution takes responsibility for
+        the student's conduct and welfare during this period.
+    </p>
+
+    <p class="body-para">
+        It is further certified that he/she bears good moral character and, to the best of our knowledge, is not involved in any criminal
+        activity and no legal case is pending against him/her. This certificate is issued on the request of the student for official purposes.
+    </p>
+
+    <div class="signature-block">
+        <div class="sig-row">Signature: __________________________________</div>
+        <div class="sig-row">Name of Authorised Signatory: __________________________________</div>
+        <div class="sig-row">Designation: __________________________________</div>
+        <div class="sig-row" style="font-size: 10.5pt; color: #333333;">(Head of Institution / Principal / HOD / Training and Placement Officer / Registrar)</div>
+        <div class="sig-row">Phone / Email: __________________________________</div>
+        <div class="seal-note">Official Seal of College / University</div>
+    </div>
+</body>
+</html>`;
+
+    const fileName = "NITRA_NOC_Format.docx";
+    const blob = new Blob(['\ufeff' + htmlContent], {
+        type: 'application/msword;charset=utf-8'
+    });
+
+    if (navigator.msSaveOrOpenBlob) {
+        navigator.msSaveOrOpenBlob(blob, fileName);
+    } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+}
+
+window.hasAcceptedInternshipTerms = hasAcceptedInternshipTerms;
+window.openInternshipTermsModal = openInternshipTermsModal;
+window.closeInternshipTermsModal = closeInternshipTermsModal;
+window.handleTermsCheckboxChange = handleTermsCheckboxChange;
+window.proceedFromInternshipTerms = proceedFromInternshipTerms;
+window.downloadNocFormatDocx = downloadNocFormatDocx;
 
 // =========================================================================
 // ADMIN MENTOR MANAGEMENT CRUD MODAL & FUNCTIONS

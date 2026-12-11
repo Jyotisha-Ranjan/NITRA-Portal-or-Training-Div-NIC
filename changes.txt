@@ -36,3 +36,34 @@ FILES TO REPLACE ON SERVER (for this task):
 - NITRA-Portal-or-Training-Div-NIC/js/components.js
 - NITRA-Portal-or-Training-Div-NIC/js/db.js
 - NITRA-Portal-or-Training-Div-NIC/models/seed.js
+
+  19. FILE NAME: nitra-3d.css (new)
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/css/nitra-3d.css
+      CHANGES:
+      - Added 3D GovTech Glassmorphic and Bento Grid CSS layer using --n3d-* design tokens with full Light and Dark theme support ([data-bs-theme="dark"], [data-theme="dark"], body.dark-mode).
+      - Styled frosted header, pill nav links, hero glass panels, calendar day cells, bento cards, glossy 3D Font Awesome icon tiles, royal-blue CTA banner, FAQ accordion pills, recessed form inputs, 3D tactile buttons, admin sidebar/stat-cards/progress/To-Do queue, and scoped intern pages (body.nitra-3d-intern).
+      - Preserved existing high z-index layers, avoided transform/backdrop-filter on modal ancestors, added @supports fallbacks, responsive breakpoints (1200px, 992px, 768px, 576px), focus-visible rings, and prefers-reduced-motion support.
+
+  20. FILE NAME: index.html
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/index.html
+      CHANGES:
+      - Linked /nitra/css/nitra-3d.css?v=1.0 immediately after /nitra/css/dashboard.css?v=4.5.
+
+  21. FILE NAME: internship.html
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/internship.html
+      CHANGES:
+      - Linked css/nitra-3d.css?v=1.0 immediately after css/styles.css and added nitra-3d-intern class to <body>.
+
+  22. FILE NAME: intern-dashboard.html
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/intern-dashboard.html
+      CHANGES:
+      - Linked css/nitra-3d.css?v=1.0 immediately after css/intern-dashboard.css and added nitra-3d-intern class to <body>.
+
+  21. FILE NAME: index.html
+      LOCATION: NITRA-Portal-or-Training-Div-NIC/index.html
+      CHANGES:
+      - Bumped cache-busting query string from ?v=4.5 to ?v=4.6 on /nitra/css/styles.css and js/components.js so browsers load the updated Terms and Conditions modal and styles.
+
+FILES TO REPLACE ON SERVER (for this fix):
+- NITRA-Portal-or-Training-Div-NIC/index.html
+(Note: No database change is needed; nitra.db must NOT be replaced.)
