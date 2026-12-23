@@ -12,6 +12,5 @@ router.get('/', asyncHandler(settingsController.getSettings.bind(settingsControl
 router.post('/', requireRole(ROLES.ADMIN), validateCmsSettings, asyncHandler(settingsController.updateSettings.bind(settingsController)));
 router.post('/internship-popup', requireRole(ROLES.ADMIN), asyncHandler(settingsController.toggleInternshipPopup.bind(settingsController)));
 router.patch('/internship-popup', requireRole(ROLES.ADMIN), asyncHandler(settingsController.toggleInternshipPopup.bind(settingsController)));
-router.put('/internship-popup', requireRole(ROLES.ADMIN), asyncHandler(settingsController.toggleInternshipPopup.bind(settingsController)));
 
 module.exports = router;

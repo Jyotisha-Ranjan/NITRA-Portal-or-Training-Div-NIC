@@ -103,7 +103,7 @@ async function runTests() {
 
         // 2. Update Profile details (Admin has NO employee code)
         await test('Update admin profile without employee code', async () => {
-            const updateProfRes = await makeRequest('PUT', '/api/auth/profile', {
+            const updateProfRes = await makeRequest('POST', '/api/auth/profile', {
                 username: 'admin',
                 name: 'Super Admin Officer',
                 designation: 'State Informatics Officer (SIO)',
@@ -226,7 +226,7 @@ async function runTests() {
 
         // 13. Mentor Profile update with 4-digit code
         await test('Mentor updates own profile with 4-digit code', async () => {
-            const mentorProf = await makeRequest('PUT', '/api/auth/profile', {
+            const mentorProf = await makeRequest('POST', '/api/auth/profile', {
                 username: '7788',
                 designation: 'Principal Systems Analyst',
                 emp_code: '7788'

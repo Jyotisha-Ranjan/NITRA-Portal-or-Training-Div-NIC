@@ -87,6 +87,52 @@ const emailTestLimiter = createRateLimiter({
     message: 'Too many test email requests. Please try again after 15 minutes.'
 });
 
+// Strict rate limiter for duplicate application checks (prevents enumeration)
+const duplicateCheckLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: process.env.NODE_ENV === 'test' ? 2000 : 20,
+    message: 'Too many duplicate check requests. Please wait before trying again.'
+});
+
+// Rate limiter for edit access verification per IP and per Application ID
+const editVerifyIpLimiter = createRateLimiter({
+    windowMs: 15 * 60 * 1000,
+    maxRequests: process.env.NODE_ENV === 'test' ? 2000 : 15,
+    message: 'Too many verification attempts from this IP. Please try again after 15 minutes.'
+});
+
+const editVerifyAppHits = new Map();
+const _editVerifyAppTimer = setInterval(() => {
+    const now = Date.now();
+    for (const [key, data] of editVerifyAppHits.entries()) {
+        if (now > data.resetTime) editVerifyAppHits.delete(key);
+    }
+}, 15 * 60 * 1000);
+if (_editVerifyAppTimer.unref) _editVerifyAppTimer.unref();
+
+function editVerifyLimiter(req, res, next) {
+    editVerifyIpLimiter(req, res, (err) => {
+        if (err) return next(err);
+        const rawAppId = (req.body && (req.body.applicationId || req.body.id)) || '';
+        const key = String(rawAppId).trim().toLowerCase();
+        if (!key) return next();
+        const maxPerApp = process.env.NODE_ENV === 'test' ? 2000 : 8;
+        const windowMs = 15 * 60 * 1000;
+        const now = Date.now();
+        let rec = editVerifyAppHits.get(key);
+        if (!rec || now > rec.resetTime) {
+            rec = { count: 1, resetTime: now + windowMs };
+            editVerifyAppHits.set(key, rec);
+            return next();
+        }
+        rec.count += 1;
+        if (rec.count > maxPerApp) {
+            return res.status(429).json({ error: 'Too many verification attempts for this Application ID. Please try again later.' });
+        }
+        next();
+    });
+}
+
 module.exports = {
     generalLimiter,
     authLimiter,
@@ -95,5 +141,7 @@ module.exports = {
     passwordChangeLimiter,
     captchaLimiter,
     emailTestLimiter,
+    duplicateCheckLimiter,
+    editVerifyLimiter,
     createRateLimiter
 };

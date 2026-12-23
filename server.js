@@ -55,7 +55,9 @@ app.use((req, res, next) => {
     ];
 
     const isApiRequest = cleanPath.startsWith('/api/') || cleanPath.startsWith('/nitra/api/');
-    if (!isApiRequest && blockedExtensions.some(ext => cleanPath.endsWith(ext))) {
+    const isPublicDataJson = (cleanPath.startsWith('/public/data/') || cleanPath.startsWith('/nitra/public/data/'))
+        && cleanPath.endsWith('.json');
+    if (!isApiRequest && !isPublicDataJson && blockedExtensions.some(ext => cleanPath.endsWith(ext))) {
         return res.status(404).send('Not Found');
     }
 

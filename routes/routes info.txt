@@ -33,7 +33,7 @@ Method Name: Route Mappings
 - GET / : Fetches all internship applications.
 - GET /:id : Fetches an application by ID.
 - POST / : Submits a new internship application with multipart file parsing (uploadInternshipFiles) and input sanitization (sanitizeBody).
-- PUT /:id/status : Updates workflow status, remarks, and mentor assignment.
+- POST /:id/status : Updates workflow status, remarks, and mentor assignment.
 
 
 ================================================================================
@@ -57,7 +57,7 @@ Method Name: Route Mappings
 - GET / : Retrieves all presentation proposals.
 - GET /:id : Retrieves a specific proposal by ID.
 - POST / : Submits a new proposal with pitch deck upload (uploadPresentationFile).
-- PUT /:id : Updates proposal status, officers, venue, and meeting links.
+- POST /:id : Updates proposal status, officers, venue, and meeting links.
 - DELETE /:id : Deletes a proposal record.
 
 
@@ -71,7 +71,7 @@ Method Name: Route Mappings
 - GET / : Retrieves all event listings.
 - GET /:id : Retrieves an event by ID.
 - POST / : Creates a new event record.
-- PUT /:id : Updates event details and gallery media.
+- POST /:id : Updates event details and gallery media.
 - DELETE /:id : Deletes an event record.
 
 
@@ -95,7 +95,7 @@ Route definitions for Live Webcast broadcasting configurations and status.
 Method Name: Route Mappings
 - GET / : Retrieves all configured live stream broadcast records.
 - POST /add (or POST /) : Registers a new live stream broadcast video.
-- POST /edit (or PUT /:id) : Updates live stream details by identifier.
+- POST /edit (or POST /:id) : Updates live stream details by identifier.
 - POST /delete (or DELETE /:id) : Deletes a live stream record by identifier.
 - GET /:id : Fetches a single live stream record by identifier.
 
@@ -110,7 +110,7 @@ Method Name: Route Mappings
 - GET / : Retrieves all master data categories.
 - POST /add : Adds a new item to a master category list.
 - POST /toggle : Toggles active/inactive status of an item.
-- POST /edit (or PUT /edit) : Modifies the name of an existing master category item.
+- POST /edit : Modifies the name of an existing master category item.
 - POST /delete (or DELETE /delete) : Deletes an item from a master category list.
 - POST / : Batch updates all master data lists.
 
@@ -161,7 +161,7 @@ Method Name: Route Mappings
 - GET / : Retrieves all training programs.
 - GET /:id : Retrieves a training program by ID.
 - POST / : Creates a new training workshop.
-- PUT /:id : Updates an existing workshop record.
+- POST /:id : Updates an existing workshop record.
 - DELETE /:id : Deletes a workshop record.
 - POST /:id/register : Enrolls an attendee in a training session.
 
@@ -179,7 +179,7 @@ Method Name: Route Mappings
 - POST /mentors/reviews/:id/resolve : Resolves a duplicate review with a new unique employee code.
 - DELETE /mentors/reviews/:id : Dismisses and deletes a single review entry.
 - POST /mentors : Adds a new mentor, isolating duplicate employee codes to the review queue.
-- PUT /mentors/:id : Updates mentor details.
+- POST /mentors/:id : Updates mentor details.
 - DELETE /mentors/:id : Deletes a mentor account.
 - POST /mentors/:id/reset-password : Resets a mentor's password to their employee code.
 - POST /run-tests : Triggers automated system test harness execution.
@@ -195,6 +195,6 @@ Method Name: Route Mappings
 - GET / : Retrieves all user accounts.
 - GET /:username : Retrieves user profile by username.
 - POST / : Creates a new user/mentor account, isolating duplicate employee codes to the review queue.
-- PUT /:username : Updates user profile, role, or employee code.
+- POST /:username : Updates user profile, role, or employee code.
 - POST /:username/password : Directly sets a new password.
 - DELETE /:username : Deletes user account with root Admin protection.

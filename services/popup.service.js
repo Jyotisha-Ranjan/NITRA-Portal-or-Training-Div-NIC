@@ -121,6 +121,9 @@ function validateAndNormalizePayload(payload = {}, isUpdate = false, existing = 
     if (applyStartDate && applyEndDate && applyEndDate < applyStartDate) {
         throw createValidationError('Application end date cannot be before application start date.');
     }
+    if (applyEndDate && programmeStartDate && programmeStartDate <= applyEndDate) {
+        throw createValidationError('Internship start date must be after the application end date.');
+    }
     if (applyStartDate && programmeStartDate && programmeStartDate < applyStartDate) {
         throw createValidationError('Internship start date cannot be before application start date.');
     }

@@ -222,7 +222,11 @@ class NitraDatabase {
                         window.location.hash = '#home';
                     }
                 }
-                throw new Error(errMsg);
+                const err = new Error(errData.message || errMsg);
+                err.status = res.status;
+                err.code = errData.error || errData.code || '';
+                err.data = errData;
+                throw err;
             }
             return await res.json();
         } catch (error) {
@@ -2276,6 +2280,110 @@ class NitraDatabase {
         current.internshipPopupEnabled = enabled ? 1 : 0;
         this.saveLocal("settings", current);
         return res;
+    }
+
+    async getInternshipApplicationStatus() {
+        return await this.request('/internships/application-status');
+    }
+
+    async setInternshipApplicationSwitch(enabled) {
+        return await this.request('/admin/internships/application-switch', {
+            method: 'POST',
+            body: JSON.stringify({ enabled: Boolean(enabled) })
+        });
+    }
+
+    async checkInternshipDuplicate(payload) {
+        return await this.request('/internships/check-duplicate', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async verifyInternshipEditAccess(payload) {
+        return await this.request('/internships/verify-edit-access', {
+            method: 'POST',
+            body: JSON.stringify(payload)
+        });
+    }
+
+    async getInternshipApplicationForEdit(appId, editToken) {
+        return await this.request(`/internships/application/${encodeURIComponent(appId)}`, {
+            headers: { 'X-Edit-Token': editToken }
+        });
+    }
+
+    async updateInternshipApplicationWithToken(appId, appDataOrFormData, editToken) {
+        return await this.request(`/internships/application/${encodeURIComponent(appId)}`, {
+            method: 'POST',
+            headers: { 'X-Edit-Token': editToken },
+            body: appDataOrFormData instanceof FormData ? appDataOrFormData : JSON.stringify(appDataOrFormData)
+        });
+    }
+
+    async getInternshipSummary(params = {}) {
+        const qs = new URLSearchParams();
+        if (params.from) qs.set('from', params.from);
+        if (params.to) qs.set('to', params.to);
+        if (params.status && params.status !== 'all') qs.set('status', params.status);
+        const query = qs.toString() ? `?${qs.toString()}` : '';
+        return await this.request(`/admin/internships/summary${query}`);
+    }
+
+    async downloadInternshipSummary(params = {}) {
+        const qs = new URLSearchParams();
+        if (params.from) qs.set('from', params.from);
+        if (params.to) qs.set('to', params.to);
+        if (params.status && params.status !== 'all') qs.set('status', params.status);
+        const query = qs.toString() ? `?${qs.toString()}` : '';
+        const res = await fetch(`${API_BASE}/admin/internships/summary/export${query}`, {
+            credentials: 'include'
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || errData.message || `Export failed (${res.status})`);
+        }
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="([^"]+)"/i);
+        const filename = (match && match[1]) || `nitra_internship_summary_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return filename;
+    }
+
+    async downloadInternshipSummaryPdf(params = {}) {
+        const qs = new URLSearchParams();
+        if (params.from) qs.set('from', params.from);
+        if (params.to) qs.set('to', params.to);
+        if (params.status && params.status !== 'all') qs.set('status', params.status);
+        const query = qs.toString() ? `?${qs.toString()}` : '';
+        const res = await fetch(`${API_BASE}/admin/internships/summary/export-pdf${query}`, {
+            credentials: 'include'
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.error || errData.message || `PDF export failed (${res.status})`);
+        }
+        const blob = await res.blob();
+        const disposition = res.headers.get('Content-Disposition') || '';
+        const match = disposition.match(/filename="([^"]+)"/i);
+        const filename = (match && match[1]) || `nitra_internship_summary_${new Date().toISOString().slice(0, 10)}.pdf`;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return filename;
     }
 
     async addMentor(mentorData) {

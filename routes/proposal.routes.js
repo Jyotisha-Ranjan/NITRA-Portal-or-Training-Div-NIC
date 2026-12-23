@@ -22,7 +22,7 @@ router.get(
     asyncHandler(proposalController.getMine.bind(proposalController))
 );
 
-router.put(
+router.post(
     '/:id',
     requireRole([ROLES.ADMIN, ROLES.MENTOR, ROLES.NIC_OFFICER]),
     sanitizeBody,

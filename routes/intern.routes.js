@@ -34,9 +34,7 @@ router.post('/leave/:id/cancel', requireInternAuth, asyncHandler(leaveController
 
 // Mentor & Admin leave management endpoints
 router.get('/leave/pending', requireRole([ROLES.MENTOR, ROLES.NIC_OFFICER, ROLES.ADMIN]), asyncHandler(leaveController.getPendingLeaves.bind(leaveController)));
-router.put('/leave/:id/approve', requireRole([ROLES.MENTOR, ROLES.NIC_OFFICER, ROLES.ADMIN]), asyncHandler(leaveController.approveLeave.bind(leaveController)));
 router.post('/leave/:id/approve', requireRole([ROLES.MENTOR, ROLES.NIC_OFFICER, ROLES.ADMIN]), asyncHandler(leaveController.approveLeave.bind(leaveController)));
-router.put('/leave/:id/reject', requireRole([ROLES.MENTOR, ROLES.NIC_OFFICER, ROLES.ADMIN]), asyncHandler(leaveController.rejectLeave.bind(leaveController)));
 router.post('/leave/:id/reject', requireRole([ROLES.MENTOR, ROLES.NIC_OFFICER, ROLES.ADMIN]), asyncHandler(leaveController.rejectLeave.bind(leaveController)));
 
 module.exports = router;

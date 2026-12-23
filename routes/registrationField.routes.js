@@ -13,10 +13,9 @@ router.get('/', asyncHandler(registrationFieldController.listFields.bind(registr
 
 // Admin only routes for managing fields
 router.post('/', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(registrationFieldController.createField.bind(registrationFieldController)));
-router.put('/reorder', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(registrationFieldController.reorderFields.bind(registrationFieldController)));
 router.post('/reorder', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(registrationFieldController.reorderFields.bind(registrationFieldController)));
 router.get('/:id', requireRole(ROLES.ADMIN), asyncHandler(registrationFieldController.getField.bind(registrationFieldController)));
-router.put('/:id', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(registrationFieldController.updateField.bind(registrationFieldController)));
+router.post('/:id', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(registrationFieldController.updateField.bind(registrationFieldController)));
 router.post('/:id/update', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(registrationFieldController.updateField.bind(registrationFieldController)));
 router.delete('/:id', requireRole(ROLES.ADMIN), asyncHandler(registrationFieldController.deleteField.bind(registrationFieldController)));
 router.post('/:id/delete', requireRole(ROLES.ADMIN), asyncHandler(registrationFieldController.deleteField.bind(registrationFieldController)));

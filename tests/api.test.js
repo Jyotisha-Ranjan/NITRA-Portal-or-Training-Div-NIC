@@ -257,7 +257,7 @@ async function runTests() {
         });
 
         await test('Applications: Update application status with audit history', async () => {
-            const res = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const res = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Under Scrutiny',
                 remark: 'Documents received and verified successfully.'
             });
@@ -267,7 +267,7 @@ async function runTests() {
 
         await test('Applications: Set Correction Needed status and edit/resubmit application under same ID', async () => {
             // 1. Admin marks application as Correction Needed
-            const statusRes = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const statusRes = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Correction Needed',
                 remark: 'Please update institution name and provide updated CGPA.'
             });
@@ -279,7 +279,7 @@ async function runTests() {
             assert.strictEqual(checkCorrection.body.status, 'Correction Needed');
 
             // 2. Applicant edits and resubmits the application under the same ID
-            const updateRes = await makeRequest('PUT', "/applications/" + testAppId, {
+            const updateRes = await makeRequest('POST', "/applications/" + testAppId, {
                 institution: 'National Institute of Technology Rourkela (Updated)',
                 cgpa: '9.45',
                 sop: 'Updated Statement of Purpose after scrutiny review.'
@@ -298,8 +298,8 @@ async function runTests() {
             assert(Array.isArray(verifyApp.body.history) && verifyApp.body.history.length >= 3, 'Audit history must record resubmission');
         });
 
-        await test('Applications: Reject application workflow via PUT /api/admin/internships/:id/status and PUT /api/applications/:id/status', async () => {
-            const rejectRes = await makeRequest('PUT', "/admin/internships/" + testAppId + "/status", {
+        await test('Applications: Reject application workflow via POST /api/admin/internships/:id/status and POST /api/applications/:id/status', async () => {
+            const rejectRes = await makeRequest('POST', "/admin/internships/" + testAppId + "/status", {
                 status: 'Rejected',
                 remark: 'Application rejected due to insufficient academic credentials and CGPA criteria.'
             });
@@ -316,7 +316,7 @@ async function runTests() {
         await test('Applications: Enforce one-way forward workflow progression and reject reverting stages', async () => {
             // Application is currently at 'Under Scrutiny' (Index 1)
             // 1. Forward to 'Shortlisted' (Index 2)
-            const fwdShortlist = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const fwdShortlist = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Shortlisted',
                 remark: 'Candidate shortlisted based on updated CGPA.'
             });
@@ -324,7 +324,7 @@ async function runTests() {
             assert.strictEqual(fwdShortlist.body.success, true);
 
             // 2. Reject backward revert: 'Shortlisted' (Index 2) -> 'Submitted' (Index 0)
-            const revertToSubmitted = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const revertToSubmitted = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Submitted',
                 remark: 'Attempting invalid revert back to Submitted.'
             });
@@ -333,7 +333,7 @@ async function runTests() {
             assert.strictEqual(revertToSubmitted.body.error, "Invalid Transition: Workflow stage cannot be reverted to a previous step once updated.");
 
             // 3. Reject backward revert: 'Shortlisted' (Index 2) -> 'Under Scrutiny' (Index 1)
-            const revertToScrutiny = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const revertToScrutiny = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Under Scrutiny',
                 remark: 'Attempting invalid revert back to Under Scrutiny.'
             });
@@ -342,7 +342,7 @@ async function runTests() {
             assert.strictEqual(revertToScrutiny.body.error, "Invalid Transition: Workflow stage cannot be reverted to a previous step once updated.");
 
             // 4. Forward to 'Interview/Interaction' (Index 3)
-            const fwdInterview = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const fwdInterview = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Interview/Interaction',
                 remark: 'Interaction scheduled with Training & AI Division.'
             });
@@ -350,7 +350,7 @@ async function runTests() {
             assert.strictEqual(fwdInterview.body.success, true);
 
             // 5. Forward to 'Approved' (Index 4)
-            const fwdApproved = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const fwdApproved = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Approved',
                 mentorId: 'm_1',
                 remark: 'Candidate cleared interaction and approved for internship.'
@@ -359,7 +359,7 @@ async function runTests() {
             assert.strictEqual(fwdApproved.body.success, true);
 
             // 6. Same-stage update at 'Approved' (Index 4 -> Index 4) is allowed (e.g. updating mentor or remarks)
-            const sameStageUpdate = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const sameStageUpdate = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Approved',
                 mentorId: 'm_3',
                 remark: 'Reassigned mentor to Shri Debabrata Dhal.'
@@ -368,7 +368,7 @@ async function runTests() {
             assert.strictEqual(sameStageUpdate.body.success, true);
 
             // 7. Reject backward revert from 'Approved' (Index 4) to 'Interview/Interaction' (Index 3)
-            const revertToInterview = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const revertToInterview = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Interview/Interaction',
                 remark: 'Attempting invalid revert back to Interview/Interaction.'
             });
@@ -377,7 +377,7 @@ async function runTests() {
             assert.strictEqual(revertToInterview.body.error, "Invalid Transition: Workflow stage cannot be reverted to a previous step once updated.");
 
             // 8. Forward to 'Internship Started' (Index 5)
-            const fwdStarted = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const fwdStarted = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Internship Started',
                 remark: 'Intern joined desk and started project.'
             });
@@ -385,7 +385,7 @@ async function runTests() {
             assert.strictEqual(fwdStarted.body.success, true);
 
             // 9. Reject backward revert from 'Internship Started' (Index 5) to 'Approved' (Index 4)
-            const revertToApproved = await makeRequest('PUT', "/applications/" + testAppId + "/status", {
+            const revertToApproved = await makeRequest('POST', "/applications/" + testAppId + "/status", {
                 status: 'Approved',
                 remark: 'Attempting invalid revert back to Approved.'
             });
@@ -441,7 +441,7 @@ async function runTests() {
 
         await test('Demos: Set Clarification Required status and edit/resubmit demo proposal under same ID', async () => {
             // 1. Reviewer marks demo proposal as Clarification Required
-            const statusRes = await makeRequest('PUT', "/demos/" + testDemoId + "/status", {
+            const statusRes = await makeRequest('POST', "/demos/" + testDemoId + "/status", {
                 status: 'Clarification Required',
                 remark: 'Please update system architecture description and provide revised pitch deck.'
             });
@@ -467,7 +467,7 @@ async function runTests() {
                 }
             };
 
-            const updateRes = await makeMultipartRequest("/demos/" + testDemoId, updateFields, updateFiles, 'PUT');
+            const updateRes = await makeMultipartRequest("/demos/" + testDemoId, updateFields, updateFiles, 'POST');
             assert.strictEqual(updateRes.status, 200);
             assert.strictEqual(updateRes.body.success, true);
             assert.strictEqual(updateRes.body.id, testDemoId);
@@ -486,7 +486,7 @@ async function runTests() {
 
         await test('Demos: Forward-only workflow transition enforcement and rejection handling', async () => {
             // Move forward to Slot Proposed
-            const forwardRes = await makeRequest('PUT', `/demos/${testDemoId}/status`, {
+            const forwardRes = await makeRequest('POST', `/demos/${testDemoId}/status`, {
                 status: 'Slot Proposed',
                 remarks: 'Slot proposed for 2026-09-20'
             });
@@ -494,7 +494,7 @@ async function runTests() {
             assert.strictEqual(forwardRes.body.success, true);
 
             // Attempt backward transition to Initial Screening (must be rejected with HTTP 400)
-            const backwardRes = await makeRequest('PUT', `/demos/${testDemoId}/status`, {
+            const backwardRes = await makeRequest('POST', `/demos/${testDemoId}/status`, {
                 status: 'Initial Screening',
                 remarks: 'Attempting invalid backward reversion'
             });
@@ -531,7 +531,7 @@ async function runTests() {
             const rejectDemoId = createDemoRes.body.id;
 
             // Reject with explicit 'Reject Proposal' option
-            const rejectRes = await makeRequest('PUT', `/demos/${rejectDemoId}/status`, {
+            const rejectRes = await makeRequest('POST', `/demos/${rejectDemoId}/status`, {
                 status: 'Reject Proposal',
                 remarks: 'Does not meet current technology requirements and architectural guidelines.'
             });
@@ -743,7 +743,7 @@ async function runTests() {
 
         await test('Admin: Guardrail prevents marking as Completed if Final Report does not exist (Intermediate alone not sufficient)', async () => {
             // Application currently has 2 intermediate reports but no Final report
-            const blockedRes = await makeRequest('PUT', `/applications/${testAppId}/status`, {
+            const blockedRes = await makeRequest('POST', `/applications/${testAppId}/status`, {
                 status: 'Completed',
                 remark: 'Attempting to complete before final report'
             });
@@ -1079,6 +1079,254 @@ async function runTests() {
             // 8. Re-check Stream 1 remains untouched with exactly 2 comments
             const stream1Final = await makeRequest('GET', `/livestream/comments?url=${encodeURIComponent(streamUrl1)}`);
             assert.strictEqual(stream1Final.body.length, 2);
+        });
+
+        await test('Internship Window + Master Switch + Duplicate Blocking + Edit Flow', async () => {
+            const makeBaseFields = (overrides = {}) => ({
+                name: 'Ashutosh Nayak',
+                dob: '2004-12-08',
+                gender: 'Male',
+                mobile: '9876543210',
+                email: 'ashutosh.test@example.com',
+                address: 'Bhubaneswar',
+                state: 'Odisha',
+                district: 'Khordha',
+                qualification: 'B.Tech / B.E.',
+                branch: 'Computer Science & Engineering',
+                institution: 'Silicon University',
+                semester: '6th Semester',
+                cgpa: '8.4',
+                sop: 'Interested in AI/ML systems.',
+                location: 'NIC Odisha State Centre, Bhubaneswar',
+                duration: '6 Months',
+                techInterest: 'Generative AI',
+                ...overrides
+            });
+            const mockFiles = {
+                resume: { filename: 'r.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 resume') },
+                idProof: { filename: 'id.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 id') },
+                noc: { filename: 'noc.pdf', contentType: 'application/pdf', content: Buffer.from('%PDF-1.4 noc') }
+            };
+
+            const setWindow = async (startDate, endDate, progStart) => {
+                await database.run(
+                    `UPDATE welcome_popups SET applyStartDate = ?, applyEndDate = ?, programmeStartDate = ?, isActive = 1 WHERE type = 'internship'`,
+                    [startDate, endDate, progStart]
+                );
+            };
+            const ensureOpenWindow = async () => {
+                const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+                const dt = new Date(today + 'T00:00:00Z');
+                const start = new Date(dt.getTime() - 2 * 86400000).toISOString().split('T')[0];
+                const end = new Date(dt.getTime() + 10 * 86400000).toISOString().split('T')[0];
+                const prog = new Date(dt.getTime() + 20 * 86400000).toISOString().split('T')[0];
+                await setWindow(start, end, prog);
+                await makeRequest('POST', '/admin/internships/application-switch', { enabled: true });
+            };
+
+            // 1. AUTO + before start date -> 403 NOT_STARTED
+            await setWindow('2099-01-01', '2099-01-15', '2099-02-01');
+            await makeRequest('POST', '/admin/internships/application-switch', { enabled: false });
+            const stNotStarted = await makeRequest('GET', '/internships/application-status');
+            assert.strictEqual(stNotStarted.status, 200);
+            assert.strictEqual(stNotStarted.body.mode, 'AUTO');
+            assert.strictEqual(stNotStarted.body.isOpen, false);
+            assert.strictEqual(stNotStarted.body.reason, 'NOT_STARTED');
+            const resBefore = await makeMultipartRequest('/internships', makeBaseFields(), mockFiles);
+            assert.strictEqual(resBefore.status, 403);
+            assert.strictEqual(resBefore.body.error, 'APPLICATIONS_CLOSED');
+
+            // 2. AUTO + after end date -> 403 CLOSED
+            await setWindow('2020-01-01', '2020-01-15', '2020-02-01');
+            const stClosed = await makeRequest('GET', '/internships/application-status');
+            assert.strictEqual(stClosed.body.mode, 'AUTO');
+            assert.strictEqual(stClosed.body.isOpen, false);
+            assert.strictEqual(stClosed.body.reason, 'CLOSED');
+            const resAfter = await makeMultipartRequest('/internships', makeBaseFields(), mockFiles);
+            assert.strictEqual(resAfter.status, 403);
+            assert.strictEqual(resAfter.body.error, 'APPLICATIONS_CLOSED');
+
+            // 3. MANUAL ON + outside window -> OPEN_MANUAL (ignores pop-up dates)
+            const onRes = await makeRequest('POST', '/admin/internships/application-switch', { enabled: true });
+            assert.strictEqual(onRes.status, 200);
+            assert.strictEqual(onRes.body.mode, 'MANUAL');
+            const stManual = await makeRequest('GET', '/internships/application-status');
+            assert.strictEqual(stManual.body.isOpen, true);
+            assert.strictEqual(stManual.body.mode, 'MANUAL');
+            assert.strictEqual(stManual.body.reason, 'OPEN_MANUAL');
+
+            // 4. MANUAL ON then OFF -> returns to AUTO window rule (still outside window -> 403)
+            const offRes = await makeRequest('POST', '/admin/internships/application-switch', { enabled: false });
+            assert.strictEqual(offRes.status, 200);
+            assert.strictEqual(offRes.body.mode, 'AUTO');
+            const stBackToAuto = await makeRequest('GET', '/internships/application-status');
+            assert.strictEqual(stBackToAuto.body.isOpen, false);
+            assert.strictEqual(stBackToAuto.body.mode, 'AUTO');
+            assert.strictEqual(stBackToAuto.body.reason, 'CLOSED');
+            const resBackToClosed = await makeMultipartRequest('/internships', makeBaseFields(), mockFiles);
+            assert.strictEqual(resBackToClosed.status, 403);
+            assert.strictEqual(resBackToClosed.body.error, 'APPLICATIONS_CLOSED');
+
+            // 5. AUTO + inside window -> OPEN and submission accepted
+            await ensureOpenWindow();
+            await makeRequest('POST', '/admin/internships/application-switch', { enabled: false });
+            const stOpen = await makeRequest('GET', '/internships/application-status');
+            assert.strictEqual(stOpen.body.isOpen, true);
+            assert.strictEqual(stOpen.body.mode, 'AUTO');
+            assert.strictEqual(stOpen.body.reason, 'OPEN');
+            const createOk = await makeMultipartRequest('/internships', makeBaseFields(), mockFiles);
+            assert.strictEqual(createOk.status, 200);
+            assert.strictEqual(createOk.body.success, true);
+            const createdAppId = createOk.body.id;
+
+            // 5. Duplicate check endpoint masks ID and returns matchedOn
+            const checkDup = await makeRequest('POST', '/internships/check-duplicate', {
+                fullName: 'ashutosh   NAYAK.',
+                dob: '2004-12-08',
+                mobile: '9999988888',
+                email: 'different@example.com'
+            });
+            assert.strictEqual(checkDup.status, 200);
+            assert.strictEqual(checkDup.body.duplicate, true);
+            assert.ok(checkDup.body.maskedApplicationHint.includes('*'));
+            assert.notStrictEqual(checkDup.body.maskedApplicationHint, createdAppId);
+            assert.ok(checkDup.body.matchedOn.includes('name+dob'));
+
+            // 6. Second submission with same name+DOB (casing/spacing variant) -> 409
+            const dupNameDob = await makeMultipartRequest('/internships', makeBaseFields({
+                name: 'ashutosh  NAYAK',
+                mobile: '9111122222',
+                email: 'other1@example.com'
+            }), mockFiles);
+            assert.strictEqual(dupNameDob.status, 409);
+            assert.strictEqual(dupNameDob.body.error, 'DUPLICATE_APPLICATION');
+
+            // 7. Same email -> 409
+            const dupEmail = await makeMultipartRequest('/internships', makeBaseFields({
+                name: 'Another Student',
+                dob: '2003-01-01',
+                mobile: '9222233333',
+                email: 'ASHUTOSH.TEST@example.com'
+            }), mockFiles);
+            assert.strictEqual(dupEmail.status, 409);
+            assert.strictEqual(dupEmail.body.error, 'DUPLICATE_APPLICATION');
+
+            // 8. Same mobile -> 409
+            const dupMobile = await makeMultipartRequest('/internships', makeBaseFields({
+                name: 'Third Student',
+                dob: '2002-02-02',
+                mobile: '+91 9876543210',
+                email: 'other3@example.com'
+            }), mockFiles);
+            assert.strictEqual(dupMobile.status, 409);
+            assert.strictEqual(dupMobile.body.error, 'DUPLICATE_APPLICATION');
+
+            // 9. Edit flow fails with wrong DOB
+            const badVerify = await makeRequest('POST', '/internships/verify-edit-access', {
+                applicationId: createdAppId,
+                dob: '1999-01-01',
+                contact: '9876543210'
+            });
+            assert.strictEqual(badVerify.status, 403);
+
+            // 10. Edit flow succeeds with correct ID + DOB + mobile
+            const goodVerify = await makeRequest('POST', '/internships/verify-edit-access', {
+                applicationId: createdAppId,
+                dob: '2004-12-08',
+                contact: '9876543210'
+            });
+            assert.strictEqual(goodVerify.status, 200);
+            assert.ok(goodVerify.body.editToken);
+        });
+
+        await test('Admin: Applicant Summary Report (unique counts, duplicate exclusion, auth, no PII)', async () => {
+            // Seed 3 submissions for one person + 1 marked DUPLICATE + 1 unique person
+            const insertRow = (id, name, dob, mobile, email, status, appliedDate, techInterest, institution) => {
+                const { normalizeApplicationIdentity } = require('../utils/internshipNorm.util');
+                const norm = normalizeApplicationIdentity({ name, dob, mobile, email });
+                return database.run(
+                    `INSERT INTO applications (id, name, dob, gender, mobile, email, address, state, district,
+                        qualification, branch, institution, semester, cgpa, sop, location, duration, techInterest,
+                        status, appliedDate, history, evaluations, name_norm, dob_norm, mobile_norm, email_norm)
+                     VALUES (?, ?, ?, 'Male', ?, ?, 'Secret Addr', 'Odisha', 'Khordha',
+                        'MCA – Master of Computer Applications', '', ?, '4th', '8.5', 'SOP', 'Bhubaneswar',
+                        '6 Months', ?, ?, ?, '[]', '[]', ?, ?, ?, ?)`,
+                    [id, name, dob, mobile, email, institution, techInterest, status, appliedDate,
+                     norm.name_norm, norm.dob_norm, norm.mobile_norm, norm.email_norm]
+                );
+            };
+
+            const tag = 'SUMMARYTEST';
+            await insertRow(`${tag}-1`, 'Repeat Student', '2004-01-01', '9000011111', 'rep1@example.com', 'Submitted', '2026-12-10', 'Web Technologies', 'Test College A');
+            await insertRow(`${tag}-2`, 'repeat   STUDENT', '2004-01-01', '9000011111', 'rep1@example.com', 'Submitted', '2026-12-11', 'Generative AI', 'Test College A');
+            await insertRow(`${tag}-3`, 'Repeat Student.', '2004-01-01', '9000011111', 'rep1@example.com', 'DUPLICATE', '2026-12-12', 'Data Science', 'Test College A');
+            await insertRow(`${tag}-4`, 'Solo Student', '2003-05-05', '9000022222', 'solo@example.com', 'Submitted', '2026-12-11', 'Cyber Security', 'Test College B');
+
+            // Unauthenticated / non-admin must be rejected (401/403)
+            const http = require('http');
+            const unauthStatus = await new Promise((resolve, reject) => {
+                const req = http.get(`${BASE_URL}/admin/internships/summary`, res => {
+                    res.resume();
+                    resolve(res.statusCode);
+                });
+                req.on('error', reject);
+            });
+            assert.ok(unauthStatus === 401 || unauthStatus === 403, `Expected 401/403 for unauthenticated summary, got ${unauthStatus}`);
+
+            // Admin login token for protected endpoints
+            const adminLogin = await makeRequest('POST', '/auth/login', {
+                username: process.env.TEST_ADMIN_USER || 'admin',
+                password: process.env.TEST_ADMIN_PASSWORD || 'admin123'
+            });
+            const adminHeaders = (adminLogin.body && adminLogin.body.token)
+                ? { Authorization: `Bearer ${adminLogin.body.token}` }
+                : {};
+
+            // Admin summary call scoped to the test dates
+            const sumRes = await makeRequest('GET', '/admin/internships/summary?from=2026-12-10&to=2026-12-12', null, adminHeaders);
+            assert.strictEqual(sumRes.status, 200);
+            const s = sumRes.body;
+            assert.strictEqual(s.totalSubmissions, 4);
+            // Repeat Student (rows 1 & 2, row 3 is DUPLICATE excluded) + Solo Student (row 4) = 2 unique
+            assert.strictEqual(s.uniqueApplicants, 2);
+            assert.strictEqual(s.duplicateSubmissions, s.totalSubmissions - s.uniqueApplicants);
+            // No PII fields anywhere in response
+            const serialized = JSON.stringify(s);
+            assert.ok(!serialized.includes('9000011111'), 'Must not leak mobile');
+            assert.ok(!serialized.includes('rep1@example.com'), 'Must not leak email');
+            assert.ok(!serialized.includes('Secret Addr'), 'Must not leak address');
+            assert.ok(Array.isArray(s.duplicateGroups) && s.duplicateGroups.length >= 1);
+            // Latest eligible row for Repeat Student is Generative AI (row 2, since row 3 is DUPLICATE)
+            assert.ok(s.byDomain.some(d => d.label === 'Generative AI' && d.count === 1));
+
+            // PDF export: unauthenticated rejected (401/403)
+            const unauthPdfStatus = await new Promise((resolve, reject) => {
+                const req = http.get(`${BASE_URL}/admin/internships/summary/export-pdf`, res => {
+                    res.resume();
+                    resolve(res.statusCode);
+                });
+                req.on('error', reject);
+            });
+            assert.ok(unauthPdfStatus === 401 || unauthPdfStatus === 403, `Expected 401/403 for unauthenticated PDF export, got ${unauthPdfStatus}`);
+
+            // PDF export: admin gets 200 application/pdf starting with %PDF
+            const pdfResult = await new Promise((resolve, reject) => {
+                const req = http.get(`${BASE_URL}/admin/internships/summary/export-pdf?from=2026-12-10&to=2026-12-12`, {
+                    headers: adminHeaders
+                }, res => {
+                    const chunks = [];
+                    res.on('data', c => chunks.push(c));
+                    res.on('end', () => resolve({
+                        status: res.statusCode,
+                        contentType: res.headers['content-type'] || '',
+                        body: Buffer.concat(chunks)
+                    }));
+                });
+                req.on('error', reject);
+            });
+            assert.strictEqual(pdfResult.status, 200);
+            assert.ok(pdfResult.contentType.includes('application/pdf'), `Expected application/pdf, got ${pdfResult.contentType}`);
+            assert.ok(pdfResult.body.slice(0, 4).toString('ascii') === '%PDF', 'PDF body must start with %PDF');
         });
 
     } finally {

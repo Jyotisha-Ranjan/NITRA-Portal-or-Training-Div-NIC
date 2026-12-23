@@ -26,14 +26,17 @@ router.post('/mentors/reviews/:id/resolve', requireRole(ROLES.ADMIN), asyncHandl
 router.delete('/mentors/reviews/:id', requireRole(ROLES.ADMIN), asyncHandler(adminController.deleteMentorReview.bind(adminController)));
 router.post('/mentors/reviews/:id/delete', requireRole(ROLES.ADMIN), asyncHandler(adminController.deleteMentorReview.bind(adminController)));
 router.post('/mentors', requireRole(ROLES.ADMIN), asyncHandler(adminController.addMentor.bind(adminController)));
-router.put('/mentors/:id', requireRole(ROLES.ADMIN), asyncHandler(adminController.updateMentor.bind(adminController)));
+router.post('/mentors/:id', requireRole(ROLES.ADMIN), asyncHandler(adminController.updateMentor.bind(adminController)));
 router.post('/mentors/:id/update', requireRole(ROLES.ADMIN), asyncHandler(adminController.updateMentor.bind(adminController)));
 router.delete('/mentors/:id', requireRole(ROLES.ADMIN), asyncHandler(adminController.deleteMentor.bind(adminController)));
 router.post('/mentors/:id/delete', requireRole(ROLES.ADMIN), asyncHandler(adminController.deleteMentor.bind(adminController)));
 router.post('/mentors/:id/reset-password', requireRole(ROLES.ADMIN), asyncHandler(adminController.resetMentorPassword.bind(adminController)));
 
 // Internships & Evaluation Operations
-router.put('/internships/:id/status', requireRole([ROLES.ADMIN, ROLES.MENTOR]), validateApplicationId, sanitizeBody, validateInternshipStatusUpdate, asyncHandler(applicationController.updateStatus.bind(applicationController)));
+router.get('/internships/summary/export-pdf', requireRole(ROLES.ADMIN), asyncHandler(applicationController.exportSummaryPdf.bind(applicationController)));
+router.get('/internships/summary/export', requireRole(ROLES.ADMIN), asyncHandler(applicationController.exportSummary.bind(applicationController)));
+router.get('/internships/summary', requireRole(ROLES.ADMIN), asyncHandler(applicationController.getSummary.bind(applicationController)));
+router.post('/internships/application-switch', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(applicationController.setApplicationSwitch.bind(applicationController)));
 router.post('/internships/:id/status', requireRole([ROLES.ADMIN, ROLES.MENTOR]), validateApplicationId, sanitizeBody, validateInternshipStatusUpdate, asyncHandler(applicationController.updateStatus.bind(applicationController)));
 router.get('/internships/:id/evaluation-summary', requireRole([ROLES.ADMIN, ROLES.MENTOR]), asyncHandler(applicationController.getEvaluationSummary.bind(applicationController)));
 router.get('/interns/:id/certificate', requireRole([ROLES.ADMIN, ROLES.MENTOR]), asyncHandler(applicationController.getCertificateDetails.bind(applicationController)));

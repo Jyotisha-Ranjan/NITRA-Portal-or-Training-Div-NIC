@@ -14,11 +14,11 @@ const {
 const { badRequest } = require('../../utils/response.util');
 
 /**
- * Validates complete Internship Application submission (POST) or resubmission edits (PUT)
+ * Validates complete Internship Application submission (POST /) or resubmission edits (POST /:id)
  */
 function validateInternshipApplication(req, res, next) {
     const body = req.body || {};
-    const isCreate = req.method === 'POST';
+    const isCreate = req.method === 'POST' && !(req.params && req.params.id);
 
     // File validation for multipart requests
     if (req.is && req.is('multipart/form-data')) {
@@ -302,7 +302,8 @@ function validateInternshipStatusUpdate(req, res, next) {
         'Internship Started',
         'Completed',
         'Certificate Issued / Closed',
-        'Rejected'
+        'Rejected',
+        'DUPLICATE'
     ];
 
     if (!status || !allowedStatuses.includes(status)) {

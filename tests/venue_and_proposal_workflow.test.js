@@ -425,7 +425,7 @@ async function runTests() {
 
         // 3.5 Proposer can edit own pending proposal
         try {
-            const res = await request('PUT', `/api/proposals/${mentorProposalId}`, {
+            const res = await request('POST', `/api/proposals/${mentorProposalId}`, {
                 payload: {
                     title: 'GIS and Remote Sensing Bootcamp (Updated)',
                     description: 'Spatial analytics using QGIS and Python and GDAL',
@@ -477,7 +477,7 @@ async function runTests() {
 
         // 3.8 Proposer cannot edit or withdraw rejected proposal
         try {
-            const editRes = await request('PUT', `/api/proposals/${officerProposalId}`, { payload: { title: 'New' } }, officerHeaders);
+            const editRes = await request('POST', `/api/proposals/${officerProposalId}`, { payload: { title: 'New' } }, officerHeaders);
             assert.strictEqual(editRes.status, 400, "Cannot edit non-pending proposal");
 
             const delRes = await request('DELETE', `/api/proposals/${officerProposalId}`, null, officerHeaders);

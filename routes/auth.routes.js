@@ -32,7 +32,6 @@ router.post('/reset-password', passwordRecoveryLimiter, asyncHandler(authControl
 router.post('/change-password', passwordChangeLimiter, validateChangePassword, asyncHandler(authController.changePassword.bind(authController)));
 
 // Profile Management
-router.put('/profile', requireAuth, asyncHandler(authController.updateProfile.bind(authController)));
 router.post('/profile', requireAuth, asyncHandler(authController.updateProfile.bind(authController)));
 
 // Administrator Security Question Endpoints

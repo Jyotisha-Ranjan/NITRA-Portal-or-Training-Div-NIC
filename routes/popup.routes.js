@@ -15,7 +15,7 @@ router.get('/public', asyncHandler(popupController.getPublicPopups.bind(popupCon
 router.get('/', requireRole(ROLES.ADMIN), asyncHandler(popupController.getAllPopups.bind(popupController)));
 router.post('/', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.createPopup.bind(popupController)));
 router.post('/reorder', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.reorderPopups.bind(popupController)));
-router.put('/:id', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.updatePopup.bind(popupController)));
+router.post('/:id', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.updatePopup.bind(popupController)));
 router.post('/:id/update', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.updatePopup.bind(popupController)));
 router.patch('/:id/toggle', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.togglePopup.bind(popupController)));
 router.post('/:id/toggle', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(popupController.togglePopup.bind(popupController)));

@@ -130,7 +130,7 @@ async function runTests() {
 
         // 4. Update user profile and rename username
         await test("Update user details (designation, role, name, and rename username)", async () => {
-            const res = await request('PUT', '/users/8899', {
+            const res = await request('POST', '/users/8899', {
                 new_username: "bikash8899",
                 name: "Dr. Bikash Mohanty (HOD)",
                 designation: "Senior Principal Scientist & Head",
@@ -251,7 +251,7 @@ async function runTests() {
 
         // 11. Profile Update: Mentor updates self designation and 4-digit code
         await test("Profile: User updates profile info with valid 4-digit employee code", async () => {
-            const res = await request('PUT', '/auth/profile', {
+            const res = await request('POST', '/auth/profile', {
                 username: "3001",
                 designation: "Principal Technical Officer",
                 emp_code: "3001"
@@ -262,7 +262,7 @@ async function runTests() {
 
         // 12. Profile Update: Rejects invalid employee code
         await test("Profile: Rejects invalid 5-digit employee code update", async () => {
-            const res = await request('PUT', '/auth/profile', {
+            const res = await request('POST', '/auth/profile', {
                 username: "3001",
                 emp_code: "30001"
             });

@@ -860,8 +860,8 @@ async function runPublicUserFacilitiesTests() {
                 const assignedMentor = 'Dr. A. K. Hota';
                 const remark = `Application verified by administrative reviewer for ${item.combo.branch}`;
 
-                // 1. Edit status and mentor assignment via PUT /api/applications/:id/status
-                const statusRes = await makeRequest('PUT', `/applications/${appId}/status`, {
+                // 1. Edit status and mentor assignment via POST /api/applications/:id/status
+                const statusRes = await makeRequest('POST', `/applications/${appId}/status`, {
                     status: newStatus,
                     mentorId: assignedMentor,
                     remark: remark
@@ -897,8 +897,8 @@ async function runPublicUserFacilitiesTests() {
                 const assignedOfficer = 'Director (Training & Technology)';
                 const remarks = `Technical architecture review scheduled with NIC ${item.combo.division}`;
 
-                // 1. Edit demo status & remarks via PUT /api/demos/:id/status
-                const statusRes = await makeRequest('PUT', `/demos/${demoId}/status`, {
+                // 1. Edit demo status & remarks via POST /api/demos/:id/status
+                const statusRes = await makeRequest('POST', `/demos/${demoId}/status`, {
                     status: newStatus,
                     officers: [assignedOfficer],
                     remark: remarks

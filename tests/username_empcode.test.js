@@ -135,7 +135,7 @@ async function runTests() {
 
     // 1.3 Profile update preserves designation
     await test('Profile update preserves designation when other fields are edited', async () => {
-        const res = await makeRequest('PUT', '/api/auth/profile', {
+        const res = await makeRequest('POST', '/api/auth/profile', {
             username: '4111',
             name: 'Shri Rajesh Nayak (Updated)',
             email: 'rajesh.updated@nic.in'
@@ -150,7 +150,7 @@ async function runTests() {
 
     // 1.4 Profile update explicitly updating designation
     await test('Profile update can edit designation independently from role', async () => {
-        const res = await makeRequest('PUT', '/api/auth/profile', {
+        const res = await makeRequest('POST', '/api/auth/profile', {
             username: '4111',
             designation: 'Technical Director',
             emp_code: '4111'
@@ -168,7 +168,7 @@ async function runTests() {
         const targetAppId = apps[0].id;
 
         // Assign '4111' (Rajesh Nayak, role=nic_officer, designation='Technical Director') as mentor
-        const assignRes = await makeRequest('PUT', `/api/applications/${targetAppId}/status`, {
+        const assignRes = await makeRequest('POST', `/api/applications/${targetAppId}/status`, {
             status: 'Approved',
             mentorId: '4111',
             remarks: 'Assigned to Rajesh Nayak'

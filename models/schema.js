@@ -53,7 +53,11 @@ const TABLES = [
         remarks TEXT,
         rejection_reason TEXT,
         history TEXT,
-        noc TEXT DEFAULT ''
+        noc TEXT DEFAULT '',
+        name_norm TEXT DEFAULT '',
+        dob_norm TEXT DEFAULT '',
+        mobile_norm TEXT DEFAULT '',
+        email_norm TEXT DEFAULT ''
     )`,
     `CREATE TABLE IF NOT EXISTS training (
         id TEXT PRIMARY KEY,
@@ -170,7 +174,17 @@ const TABLES = [
         digitalIndiaUrl TEXT,
         livestreamActive INTEGER,
         internshipRegistrationOpen INTEGER DEFAULT 1,
-        internshipPopupEnabled INTEGER DEFAULT 1
+        internshipPopupEnabled INTEGER DEFAULT 1,
+        internship_applications_enabled INTEGER DEFAULT 0
+    )`,
+    `CREATE TABLE IF NOT EXISTS audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        action TEXT NOT NULL,
+        entity TEXT,
+        entity_id TEXT,
+        details TEXT,
+        performed_by TEXT,
+        created_at TEXT NOT NULL
     )`,
     `CREATE TABLE IF NOT EXISTS feedback (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -544,6 +558,21 @@ async function createSchema(dbHelper) {
             console.log("[DB Migration] Added internshipPopupEnabled column to settings table");
         }
         await dbHelper.run("UPDATE settings SET internshipPopupEnabled = 1 WHERE internshipPopupEnabled IS NULL");
+        const hasAppsEnabled = settingsInfo.some(col => col.name === 'internship_applications_enabled');
+        if (!hasAppsEnabled) {
+            await dbHelper.run("ALTER TABLE settings ADD COLUMN internship_applications_enabled INTEGER DEFAULT 0");
+            console.log("[DB Migration] Added internship_applications_enabled column to settings table");
+        }
+        await dbHelper.run("UPDATE settings SET internship_applications_enabled = 0 WHERE internship_applications_enabled IS NULL");
+
+        // One-time migration: switch internship_applications_enabled to MANUAL OVERRIDE default (0 = AUTO)
+        await dbHelper.run(`CREATE TABLE IF NOT EXISTS system_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`);
+        const manualDefaultMigrated = await dbHelper.get("SELECT value FROM system_meta WHERE key = 'internship_manual_override_default_off'");
+        if (!manualDefaultMigrated) {
+            await dbHelper.run("UPDATE settings SET internship_applications_enabled = 0 WHERE id = 1");
+            await dbHelper.run("INSERT OR REPLACE INTO system_meta (key, value) VALUES ('internship_manual_override_default_off', '1')");
+            console.log("[DB Migration] Set internship_applications_enabled to 0 (AUTO mode) as one-time default migration");
+        }
     } catch (e) {
         console.warn("[DB Migration] Error verifying settings columns:", e.message);
     }
@@ -1154,6 +1183,53 @@ async function createSchema(dbHelper) {
         }
     } catch (err) {
         console.warn('[DB Migration] Error migrating welcome_popups default link:', err.message);
+    }
+    // One-time/idempotent migration: normalized duplicate-detection columns + indexes + backfill on applications
+    try {
+        const appInfoNorm = await dbHelper.all("PRAGMA table_info(applications)");
+        for (const colName of ['name_norm', 'dob_norm', 'mobile_norm', 'email_norm']) {
+            if (!appInfoNorm.some(col => col.name === colName)) {
+                await dbHelper.run(`ALTER TABLE applications ADD COLUMN ${colName} TEXT DEFAULT ''`);
+                console.log(`[DB Migration] Added ${colName} column to applications table`);
+            }
+        }
+        await dbHelper.run("CREATE INDEX IF NOT EXISTS idx_apps_name_dob_norm ON applications(name_norm, dob_norm)");
+        await dbHelper.run("CREATE INDEX IF NOT EXISTS idx_apps_email_norm ON applications(email_norm)");
+        await dbHelper.run("CREATE INDEX IF NOT EXISTS idx_apps_mobile_norm ON applications(mobile_norm)");
+
+        // Backfill normalized identity columns for existing rows missing them
+        const rowsToBackfill = await dbHelper.all(
+            `SELECT id, name, dob, mobile, email, name_norm, dob_norm, mobile_norm, email_norm
+             FROM applications
+             WHERE name_norm IS NULL OR name_norm = ''
+                OR dob_norm IS NULL OR dob_norm = ''
+                OR mobile_norm IS NULL OR mobile_norm = ''
+                OR email_norm IS NULL OR email_norm = ''`
+        );
+        if (rowsToBackfill && rowsToBackfill.length > 0) {
+            const { normalizeApplicationIdentity } = require('../utils/internshipNorm.util');
+            let updatedCount = 0;
+            for (const row of rowsToBackfill) {
+                const norm = normalizeApplicationIdentity(row);
+                if (
+                    norm.name_norm !== (row.name_norm || '') ||
+                    norm.dob_norm !== (row.dob_norm || '') ||
+                    norm.mobile_norm !== (row.mobile_norm || '') ||
+                    norm.email_norm !== (row.email_norm || '')
+                ) {
+                    await dbHelper.run(
+                        `UPDATE applications SET name_norm = ?, dob_norm = ?, mobile_norm = ?, email_norm = ? WHERE id = ?`,
+                        [norm.name_norm, norm.dob_norm, norm.mobile_norm, norm.email_norm, row.id]
+                    );
+                    updatedCount++;
+                }
+            }
+            if (updatedCount > 0) {
+                console.log(`[DB Migration] Backfilled normalized identity columns for ${updatedCount} applications`);
+            }
+        }
+    } catch (err) {
+        console.warn('[DB Migration] Error migrating applications normalized columns:', err.message);
     }
 }
 

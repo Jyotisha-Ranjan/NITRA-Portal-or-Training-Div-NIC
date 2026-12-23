@@ -16,11 +16,10 @@ router.get('/', asyncHandler(emailTemplateController.listTemplates.bind(emailTem
 router.get('/methods', asyncHandler(emailTemplateController.getMethods.bind(emailTemplateController)));
 router.get('/:id', asyncHandler(emailTemplateController.getTemplate.bind(emailTemplateController)));
 router.post('/', uploadEmailAttachments, asyncHandler(emailTemplateController.createTemplate.bind(emailTemplateController)));
-router.put('/:id', uploadEmailAttachments, asyncHandler(emailTemplateController.updateTemplate.bind(emailTemplateController)));
+router.post('/:id', uploadEmailAttachments, asyncHandler(emailTemplateController.updateTemplate.bind(emailTemplateController)));
 router.post('/:id/update', uploadEmailAttachments, asyncHandler(emailTemplateController.updateTemplate.bind(emailTemplateController)));
 router.delete('/:id', asyncHandler(emailTemplateController.deleteTemplate.bind(emailTemplateController)));
 router.post('/:id/delete', asyncHandler(emailTemplateController.deleteTemplate.bind(emailTemplateController)));
-router.put('/:id/set-as', asyncHandler(emailTemplateController.setAsMethod.bind(emailTemplateController)));
 router.post('/:id/set-as', asyncHandler(emailTemplateController.setAsMethod.bind(emailTemplateController)));
 router.get('/:id/attachments/:attId', asyncHandler(emailTemplateController.downloadAttachment.bind(emailTemplateController)));
 router.post('/:id/test', emailTestLimiter, asyncHandler(emailTemplateController.testEmail.bind(emailTemplateController)));

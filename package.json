@@ -1,10 +1,30 @@
 {
   "name": "nitra-portal",
-  "version": "1.0.0",
+  "version": "2.0.1",
+  "description": "NITRA - NIC Innovation, Training, Research & Advancement Portal",
+  "main": "server.js",
   "scripts": {
-    "test": "node tests/run_all_tests.js"
+    "start": "node server.js",
+    "dev": "node server.js",
+    "test": "node tests/run_all_tests.js",
+    "seed": "node config/seedDb.js",
+    "test:unit": "node tests/validation.test.js",
+    "test:api": "node tests/api.test.js",
+    "test:concurrency": "node tests/concurrency.test.js",
+    "test:security": "node tests/security_concurrency_fuzzing.test.js",
+    "test:health": "node tests/server_health_metrics.test.js",
+    "test:public": "node tests/public_user_facilities.test.js"
   },
   "dependencies": {
-    "compression": "^1.8.2"
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^1.4.5-lts.1",
+    "pdfkit": "^0.15.2",
+    "qrcode": "^1.5.4",
+    "sqlite3": "^5.1.7",
+    "xlsx": "^0.18.5"
   }
 }

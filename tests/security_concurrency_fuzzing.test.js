@@ -220,7 +220,7 @@ const config = require('../config/app.config');
 
             const targetStatus = targetApp.status || 'Approved';
             const updatePromises = Array.from({ length: 20 }).map((_, idx) => {
-                return makeRequest('PUT', `/applications/${targetAppId}/status`, {
+                return makeRequest('POST', `/applications/${targetAppId}/status`, {
                     status: targetStatus,
                     remarks: `Concurrent transition update #${idx} to ${targetStatus}`,
                     actionBy: 'Admin Concurrency Test'
@@ -616,7 +616,7 @@ const config = require('../config/app.config');
         });
 
         await test('Business Logic: Rejects non-existent application status update', async () => {
-            const res = await makeRequest('PUT', '/applications/NITRA-INT-9999-999/status', {
+            const res = await makeRequest('POST', '/applications/NITRA-INT-9999-999/status', {
                 status: 'Approved',
                 remarks: 'Attempting update on ghost application',
                 actionBy: 'Admin'
@@ -643,7 +643,7 @@ const config = require('../config/app.config');
             assert.strictEqual(submitRes.body.success, true);
             const demoId = submitRes.body.id;
 
-            const statusRes = await makeRequest('PUT', `/demos/${demoId}/status`, {
+            const statusRes = await makeRequest('POST', `/demos/${demoId}/status`, {
                 status: 'Clarification Required',
                 remarks: 'Please provide detailed architectural overview and cloud deployment prerequisites.',
                 actionBy: 'Technical Scrutiny Committee'
@@ -661,7 +661,7 @@ const config = require('../config/app.config');
                 timeSlot: '02:30 PM - 04:00 PM',
                 techStack: 'Python, PyTorch, LangChain, FastAPI, Docker, Kubernetes',
                 productBrief: 'Updated AI-assisted Document Summarizer with on-premise NIC Cloud deployment blueprint.'
-            }, {}, 'PUT');
+            }, {}, 'POST');
 
             assert.strictEqual(editRes.status, 200);
             assert.strictEqual(editRes.body.success, true);

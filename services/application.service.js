@@ -6,8 +6,23 @@ const path = require('path');
 const config = require('../config/app.config');
 const db = require('../config/database');
 const { generateAppId, generateNotificationId } = require('../utils/idGenerator.util');
+const {
+    normalizeApplicationIdentity,
+    getNowIST,
+    formatDateDDMonYYYY,
+    maskApplicationId
+} = require('../utils/internshipNorm.util');
+const jwt = require('jsonwebtoken');
 const QRCode = require('qrcode');
 const crypto = require('crypto');
+
+const WINDOW_REASON_MESSAGES = {
+    OPEN: 'Applications are currently open.',
+    OPEN_MANUAL: 'Applications are open.',
+    NOT_STARTED: 'Applications have not started yet.',
+    CLOSED: 'The internship application window has closed.',
+    NO_WINDOW_CONFIGURED: 'No internship application window is currently configured.'
+};
 
 function maskName(name) {
     if (!name) return '';
@@ -22,14 +37,265 @@ class ApplicationService {
         return maskName(name);
     }
 
+    /**
+     * Single source of truth for whether internship applications are currently open.
+     * Uses server time in Asia/Kolkata (IST).
+     *   - Manual override ON  (internship_applications_enabled == 1): mode = "MANUAL", isOpen = true, reason = "OPEN_MANUAL"
+     *   - Manual override OFF (internship_applications_enabled == 0): mode = "AUTO", follows enabled internship pop-up dates
+     */
+    async getInternshipApplicationStatus(nowOverride = null) {
+        const { dateStr: todayIST, serverNow } = getNowIST(nowOverride || new Date());
+
+        let manualOverrideOn = false;
+        try {
+            const settings = await db.get("SELECT internship_applications_enabled FROM settings WHERE id = 1");
+            if (settings && settings.internship_applications_enabled !== undefined && settings.internship_applications_enabled !== null) {
+                manualOverrideOn = Number(settings.internship_applications_enabled) === 1;
+            }
+        } catch (e) {
+            manualOverrideOn = false;
+        }
+
+        // Latest enabled internship popup with configured window dates
+        let popup = null;
+        try {
+            popup = await db.get(
+                `SELECT id, title, applyStartDate, applyEndDate, programmeStartDate
+                 FROM welcome_popups
+                 WHERE LOWER(COALESCE(type, '')) = 'internship'
+                   AND isActive = 1
+                   AND (TRIM(COALESCE(applyStartDate, '')) != '' OR TRIM(COALESCE(applyEndDate, '')) != '')
+                 ORDER BY COALESCE(NULLIF(TRIM(applyEndDate), ''), TRIM(applyStartDate)) DESC,
+                          sortOrder ASC,
+                          updatedAt DESC
+                 LIMIT 1`
+            );
+        } catch (e) {
+            popup = null;
+        }
+
+        const startDate = (popup && popup.applyStartDate && String(popup.applyStartDate).trim()) || null;
+        const endDate = (popup && popup.applyEndDate && String(popup.applyEndDate).trim()) || null;
+
+        if (manualOverrideOn) {
+            return {
+                isOpen: true,
+                mode: 'MANUAL',
+                reason: 'OPEN_MANUAL',
+                startDate,
+                endDate,
+                serverNow,
+                message: 'Applications are open.'
+            };
+        }
+
+        if (!popup || !startDate || !endDate) {
+            return {
+                isOpen: false,
+                mode: 'AUTO',
+                reason: 'NO_WINDOW_CONFIGURED',
+                startDate,
+                endDate,
+                serverNow,
+                message: WINDOW_REASON_MESSAGES.NO_WINDOW_CONFIGURED
+            };
+        }
+
+        // Compare YYYY-MM-DD in IST:
+        // startDate at 00:00:00 IST -> inclusive (todayIST >= startDate)
+        // endDate at 23:59:59 IST -> inclusive (todayIST <= endDate)
+        if (todayIST < startDate) {
+            return {
+                isOpen: false,
+                mode: 'AUTO',
+                reason: 'NOT_STARTED',
+                startDate,
+                endDate,
+                serverNow,
+                message: `Applications open from ${formatDateDDMonYYYY(startDate)}.`
+            };
+        }
+
+        if (todayIST > endDate) {
+            return {
+                isOpen: false,
+                mode: 'AUTO',
+                reason: 'CLOSED',
+                startDate,
+                endDate,
+                serverNow,
+                message: `Applications are closed. Window was ${formatDateDDMonYYYY(startDate)} to ${formatDateDDMonYYYY(endDate)}.`
+            };
+        }
+
+        return {
+            isOpen: true,
+            mode: 'AUTO',
+            reason: 'OPEN',
+            startDate,
+            endDate,
+            serverNow,
+            message: `Applications open: ${formatDateDDMonYYYY(startDate)} to ${formatDateDDMonYYYY(endDate)}`
+        };
+    }
+
+    async findDuplicateApplication(executor, identity, excludeId = null) {
+        const nameNorm = identity.name_norm || '';
+        const dobNorm = identity.dob_norm || '';
+        const emailNorm = identity.email_norm || '';
+        const mobileNorm = identity.mobile_norm || '';
+
+        const conditions = [];
+        const params = [];
+
+        if (nameNorm && dobNorm) {
+            conditions.push("(name_norm = ? AND dob_norm = ?)");
+            params.push(nameNorm, dobNorm);
+        }
+        if (emailNorm) {
+            conditions.push("email_norm = ?");
+            params.push(emailNorm);
+        }
+        if (mobileNorm) {
+            conditions.push("mobile_norm = ?");
+            params.push(mobileNorm);
+        }
+
+        if (conditions.length === 0) return null;
+
+        let sql = `
+            SELECT id, name_norm, dob_norm, email_norm, mobile_norm, status
+            FROM applications
+            WHERE LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'withdrawn', 'duplicate')
+              AND (${conditions.join(' OR ')})
+        `;
+        if (excludeId) {
+            sql += " AND LOWER(id) != LOWER(?)";
+            params.push(String(excludeId).trim());
+        }
+        sql += " ORDER BY rowid ASC LIMIT 1";
+
+        const match = await executor.get(sql, params);
+        if (!match) return null;
+
+        const matchedOn = [];
+        if (nameNorm && dobNorm && match.name_norm === nameNorm && match.dob_norm === dobNorm) {
+            matchedOn.push('name+dob');
+        }
+        if (emailNorm && match.email_norm === emailNorm) {
+            matchedOn.push('email');
+        }
+        if (mobileNorm && match.mobile_norm === mobileNorm) {
+            matchedOn.push('mobile');
+        }
+
+        return {
+            existingId: match.id,
+            maskedApplicationHint: maskApplicationId(match.id),
+            matchedOn
+        };
+    }
+
+    async checkDuplicate(payload = {}) {
+        const identity = normalizeApplicationIdentity({
+            name: payload.fullName !== undefined ? payload.fullName : payload.name,
+            dob: payload.dob,
+            mobile: payload.mobile,
+            email: payload.email
+        });
+        const dup = await this.findDuplicateApplication(db, identity, payload.excludeId || null);
+        if (!dup) {
+            return { duplicate: false };
+        }
+        return {
+            duplicate: true,
+            maskedApplicationHint: dup.maskedApplicationHint,
+            matchedOn: dup.matchedOn
+        };
+    }
+
+    async verifyEditAccess({ applicationId, dob, mobile, email, contact } = {}) {
+        const cleanId = String(applicationId || '').trim();
+        if (!cleanId) {
+            const err = new Error('Application ID is required.');
+            err.status = 400;
+            throw err;
+        }
+        const app = await db.get("SELECT * FROM applications WHERE LOWER(id) = LOWER(?)", [cleanId]);
+        if (!app) {
+            const err = new Error('Application ID or verification details did not match.');
+            err.status = 403;
+            throw err;
+        }
+        if (String(app.status || '').trim().toLowerCase() !== 'submitted') {
+            const err = new Error(`Editing is only allowed while status is "Submitted" (current status: ${app.status || 'Unknown'}).`);
+            err.status = 403;
+            throw err;
+        }
+
+        const windowStatus = await this.getInternshipApplicationStatus();
+        if (!windowStatus.isOpen) {
+            const err = new Error(windowStatus.message || 'Applications are currently closed.');
+            err.status = 403;
+            err.code = 'APPLICATIONS_CLOSED';
+            err.reason = windowStatus.reason;
+            throw err;
+        }
+
+        const normInput = normalizeApplicationIdentity({
+            dob,
+            mobile: mobile || contact || '',
+            email: email || contact || ''
+        });
+        const normApp = normalizeApplicationIdentity(app);
+
+        const dobMatches = Boolean(normInput.dob_norm && normApp.dob_norm && normInput.dob_norm === normApp.dob_norm);
+        const mobileMatches = Boolean(normInput.mobile_norm && normApp.mobile_norm && normInput.mobile_norm === normApp.mobile_norm);
+        const emailMatches = Boolean(normInput.email_norm && normApp.email_norm && normInput.email_norm === normApp.email_norm);
+
+        if (!dobMatches || (!mobileMatches && !emailMatches)) {
+            const err = new Error('Application ID or verification details did not match.');
+            err.status = 403;
+            throw err;
+        }
+
+        const editToken = jwt.sign(
+            { scope: 'internship_edit', appId: app.id },
+            config.JWT.SECRET,
+            { expiresIn: '30m' }
+        );
+
+        return {
+            success: true,
+            editToken,
+            applicationId: app.id,
+            expiresInSeconds: 1800
+        };
+    }
+
+    verifyEditToken(token, expectedAppId) {
+        if (!token) return null;
+        try {
+            const decoded = jwt.verify(token, config.JWT.SECRET);
+            if (!decoded || decoded.scope !== 'internship_edit' || !decoded.appId) return null;
+            if (expectedAppId && String(decoded.appId).toLowerCase() !== String(expectedAppId).trim().toLowerCase()) {
+                return null;
+            }
+            return decoded;
+        } catch (e) {
+            return null;
+        }
+    }
+
     async getApplicationCounts(filter = {}) {
-        let whereClause = "";
+        const whereParts = ["UPPER(COALESCE(status, '')) != 'DUPLICATE'"];
         const params = [];
         if (filter.mentorId || filter.assigned_mentor) {
             const clean = String(filter.mentorId || filter.assigned_mentor).trim().toLowerCase();
-            whereClause = " WHERE LOWER(COALESCE(assigned_mentor, '')) = ? OR LOWER(COALESCE(mentorId, '')) = ? OR LOWER(COALESCE(assigned_mentor, '')) LIKE ? OR LOWER(COALESCE(mentorId, '')) LIKE ?";
+            whereParts.push("(LOWER(COALESCE(assigned_mentor, '')) = ? OR LOWER(COALESCE(mentorId, '')) = ? OR LOWER(COALESCE(assigned_mentor, '')) LIKE ? OR LOWER(COALESCE(mentorId, '')) LIKE ?)");
             params.push(clean, clean, '%' + clean + '%', '%' + clean + '%');
         }
+        const whereClause = " WHERE " + whereParts.join(" AND ");
 
         const appRows = await db.all(`
             SELECT 
@@ -177,7 +443,28 @@ class ApplicationService {
     }
 
     async createApplication(appData) {
+        const windowStatus = await this.getInternshipApplicationStatus();
+        if (!windowStatus.isOpen) {
+            const err = new Error(windowStatus.message || WINDOW_REASON_MESSAGES[windowStatus.reason] || 'Applications are currently closed.');
+            err.status = 403;
+            err.code = 'APPLICATIONS_CLOSED';
+            err.reason = windowStatus.reason;
+            throw err;
+        }
+
+        const identity = normalizeApplicationIdentity(appData);
+
         return await db.transaction(async (tx) => {
+            const dup = await this.findDuplicateApplication(tx, identity, null);
+            if (dup) {
+                const err = new Error('You have already applied. Only one application per applicant is allowed. To change your application, use your Application ID.');
+                err.status = 409;
+                err.code = 'DUPLICATE_APPLICATION';
+                err.matchedOn = dup.matchedOn;
+                err.maskedApplicationHint = dup.maskedApplicationHint;
+                throw err;
+            }
+
             const id = appData.id || await generateAppId(tx);
             const appliedDate = new Date().toISOString().split('T')[0];
             const status = "Submitted";
@@ -190,15 +477,17 @@ class ApplicationService {
 
             await tx.run(`INSERT INTO applications (id, name, dob, gender, mobile, email, address, state, district,
                 qualification, branch, institution, regNo, semester, cgpa, resume, idProof, bonafide, photo, sop, location,
-                startDate, endDate, duration, techInterest, projectDetails, status, appliedDate, mentorId, assigned_mentor, remarks, history, evaluations, noc)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                startDate, endDate, duration, techInterest, projectDetails, status, appliedDate, mentorId, assigned_mentor, remarks, history, evaluations, noc,
+                name_norm, dob_norm, mobile_norm, email_norm)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     id, appData.name, appData.dob, appData.gender || 'Other', appData.mobile, appData.email, appData.address || '', appData.state || 'Odisha',
                     appData.district || 'N/A', appData.qualification || 'B.Tech / B.E.', appData.branch || '', appData.institution || 'N/A', appData.regNo || appData.registrationNo || '', appData.semester || 'N/A',
                     cleanCgpa, resumeFile, idProofFile, nocFile, '',
                     appData.sop || '', appData.location || 'NIC Odisha State Centre, Bhubaneswar',
                     appData.startDate || appliedDate, appData.endDate || '', appData.duration || '2 Months', appData.techInterest || 'General', appData.projectDetails || '',
-                    status, appliedDate, mentorVal, mentorVal, '', JSON.stringify(history), '[]', nocFile
+                    status, appliedDate, mentorVal, mentorVal, '', JSON.stringify(history), '[]', nocFile,
+                    identity.name_norm, identity.dob_norm, identity.mobile_norm, identity.email_norm
                 ]
             );
 
@@ -240,7 +529,7 @@ class ApplicationService {
                 }
             }
 
-            if (newStageIndex < currentStageIndex && status !== 'Rejected' && status !== 'Correction Needed') {
+            if (newStageIndex < currentStageIndex && status !== 'Rejected' && status !== 'Correction Needed' && String(status).toUpperCase() !== 'DUPLICATE') {
                 return {
                     success: false,
                     error: "Invalid Transition: Workflow stage cannot be reverted to a previous step once updated."
@@ -352,10 +641,51 @@ class ApplicationService {
         });
     }
 
-    async updateApplication(id, appData) {
+    async updateApplication(id, appData, options = {}) {
+        const isApplicantEdit = Boolean(options && options.isApplicantEdit);
+        if (isApplicantEdit) {
+            const windowStatus = await this.getInternshipApplicationStatus();
+            if (!windowStatus.isOpen) {
+                const err = new Error(windowStatus.message || WINDOW_REASON_MESSAGES[windowStatus.reason] || 'Applications are currently closed.');
+                err.status = 403;
+                err.code = 'APPLICATIONS_CLOSED';
+                err.reason = windowStatus.reason;
+                throw err;
+            }
+        }
+
         return await db.transaction(async (tx) => {
-            const app = await tx.get("SELECT * FROM applications WHERE id = ?", [id]);
+            const app = await tx.get("SELECT * FROM applications WHERE LOWER(id) = LOWER(?)", [id]);
             if (!app) return null;
+
+            if (isApplicantEdit && String(app.status || '').trim().toLowerCase() !== 'submitted') {
+                const err = new Error(`Editing is only allowed while status is "Submitted" (current status: ${app.status || 'Unknown'}).`);
+                err.status = 403;
+                throw err;
+            }
+
+            const nextName = appData.name !== undefined ? appData.name : app.name;
+            const nextDob = appData.dob !== undefined ? appData.dob : app.dob;
+            const nextMobile = appData.mobile !== undefined ? appData.mobile : app.mobile;
+            const nextEmail = appData.email !== undefined ? appData.email : app.email;
+            const identity = normalizeApplicationIdentity({
+                name: nextName,
+                dob: nextDob,
+                mobile: nextMobile,
+                email: nextEmail
+            });
+
+            if (isApplicantEdit) {
+                const dup = await this.findDuplicateApplication(tx, identity, app.id);
+                if (dup) {
+                    const err = new Error('Another application already exists with these personal details (Name + DOB, email, or mobile).');
+                    err.status = 409;
+                    err.code = 'DUPLICATE_APPLICATION';
+                    err.matchedOn = dup.matchedOn;
+                    err.maskedApplicationHint = dup.maskedApplicationHint;
+                    throw err;
+                }
+            }
 
             let history = [];
             try {
@@ -365,11 +695,13 @@ class ApplicationService {
             }
 
             const today = new Date().toISOString().split('T')[0];
-            const newStatus = "Under Scrutiny";
+            const newStatus = isApplicantEdit ? 'Submitted' : 'Under Scrutiny';
             history.push({
                 date: today,
                 status: newStatus,
-                remark: "Application details corrected and resubmitted by applicant."
+                remark: isApplicantEdit
+                    ? "Application details updated by applicant."
+                    : "Application details corrected and resubmitted by applicant."
             });
 
             const resumeFile = appData.resume || app.resume || 'uploaded_resume.pdf';
@@ -381,14 +713,15 @@ class ApplicationService {
                 qualification = ?, branch = ?, institution = ?, regNo = ?, semester = ?, cgpa = ?,
                 resume = ?, idProof = ?, bonafide = ?, noc = ?, sop = ?, location = ?,
                 startDate = ?, endDate = ?, duration = ?, techInterest = ?, projectDetails = ?,
-                status = ?, history = ?
+                status = ?, history = ?,
+                name_norm = ?, dob_norm = ?, mobile_norm = ?, email_norm = ?
                 WHERE id = ?`,
                 [
-                    appData.name !== undefined ? appData.name : app.name,
-                    appData.dob !== undefined ? appData.dob : app.dob,
+                    nextName,
+                    nextDob,
                     appData.gender !== undefined ? appData.gender : app.gender,
-                    appData.mobile !== undefined ? appData.mobile : app.mobile,
-                    appData.email !== undefined ? appData.email : app.email,
+                    nextMobile,
+                    nextEmail,
                     appData.address !== undefined ? appData.address : app.address,
                     appData.state !== undefined ? appData.state : app.state,
                     appData.district !== undefined ? appData.district : (app.district || 'N/A'),
@@ -411,11 +744,15 @@ class ApplicationService {
                     appData.projectDetails !== undefined ? appData.projectDetails : (app.projectDetails || ''),
                     newStatus,
                     JSON.stringify(history),
-                    id
+                    identity.name_norm,
+                    identity.dob_norm,
+                    identity.mobile_norm,
+                    identity.email_norm,
+                    app.id
                 ]
             );
 
-            return { success: true, id };
+            return { success: true, id: app.id, status: newStatus };
         });
     }
 
@@ -1470,6 +1807,558 @@ class ApplicationService {
                 qrCode: cert.qrCode
             }
         };
+    }
+
+    async _computeInternshipSummary(filters = {}) {
+        const from = filters.from ? String(filters.from).trim() : '';
+        const to = filters.to ? String(filters.to).trim() : '';
+        const statusFilter = filters.status ? String(filters.status).trim() : '';
+
+        const isValidIso = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+        if (from && !isValidIso(from)) {
+            const err = new Error('Invalid "from" date. Expected YYYY-MM-DD.');
+            err.status = 400;
+            throw err;
+        }
+        if (to && !isValidIso(to)) {
+            const err = new Error('Invalid "to" date. Expected YYYY-MM-DD.');
+            err.status = 400;
+            throw err;
+        }
+        if (from && to && from > to) {
+            const err = new Error('"from" date cannot be after "to" date.');
+            err.status = 400;
+            throw err;
+        }
+        if (statusFilter.length > 60) {
+            const err = new Error('Invalid "status" filter.');
+            err.status = 400;
+            throw err;
+        }
+
+        const whereParts = [];
+        const params = [];
+        if (from) {
+            whereParts.push("SUBSTR(COALESCE(appliedDate, ''), 1, 10) >= ?");
+            params.push(from);
+        }
+        if (to) {
+            whereParts.push("SUBSTR(COALESCE(appliedDate, ''), 1, 10) <= ?");
+            params.push(to);
+        }
+        if (statusFilter && statusFilter.toLowerCase() !== 'all') {
+            whereParts.push("LOWER(COALESCE(status, '')) = LOWER(?)");
+            params.push(statusFilter);
+        }
+        const whereSql = whereParts.length > 0 ? ` WHERE ${whereParts.join(' AND ')}` : '';
+
+        // Select ONLY non-PII fields — never mobile, email, address, resume, idProof, noc, bonafide, photo
+        const rows = await db.all(
+            `SELECT rowid AS _rowid, id, name, dob, gender, state, qualification, branch, institution,
+                    duration, techInterest, status, appliedDate, name_norm, dob_norm
+             FROM applications
+             ${whereSql}
+             ORDER BY COALESCE(appliedDate, '') ASC, rowid ASC`,
+            params
+        );
+
+        const allRows = (rows || []).map(r => {
+            const norm = normalizeApplicationIdentity({ name: r.name, dob: r.dob });
+            const nameNorm = (r.name_norm && String(r.name_norm).trim()) || norm.name_norm;
+            const dobNorm = (r.dob_norm && String(r.dob_norm).trim()) || norm.dob_norm;
+            const dateIso = r.appliedDate ? String(r.appliedDate).trim().slice(0, 10) : '';
+            return {
+                ...r,
+                name_norm: nameNorm,
+                dob_norm: dobNorm,
+                _dateIso: dateIso
+            };
+        });
+
+        const totalSubmissions = allRows.length;
+
+        // Excluded from unique counts and breakdowns
+        const excludedStatuses = new Set(['duplicate', 'cancelled', 'withdrawn']);
+        const eligibleRows = allRows.filter(r => !excludedStatuses.has(String(r.status || '').trim().toLowerCase()));
+
+        // Pick LATEST application row per unique applicant (name_norm + dob_norm)
+        const latestByApplicant = new Map();
+        for (const r of eligibleRows) {
+            const key = (r.name_norm && r.dob_norm)
+                ? `${r.name_norm}||${r.dob_norm}`
+                : `__id__:${r.id}`;
+            const prev = latestByApplicant.get(key);
+            if (!prev) {
+                latestByApplicant.set(key, r);
+            } else {
+                const prevKey = `${prev._dateIso}|${String(prev._rowid).padStart(12, '0')}`;
+                const curKey = `${r._dateIso}|${String(r._rowid).padStart(12, '0')}`;
+                if (curKey >= prevKey) {
+                    latestByApplicant.set(key, r);
+                }
+            }
+        }
+
+        const uniqueRows = Array.from(latestByApplicant.values());
+        const uniqueApplicants = uniqueRows.length;
+        const duplicateSubmissions = Math.max(0, totalSubmissions - uniqueApplicants);
+
+        const countField = (list, getter, includePercent = true) => {
+            const map = new Map();
+            for (const item of list) {
+                const raw = getter(item);
+                const label = (raw !== undefined && raw !== null && String(raw).trim())
+                    ? String(raw).trim()
+                    : 'Not Specified';
+                map.set(label, (map.get(label) || 0) + 1);
+            }
+            const total = list.length || 1;
+            const out = Array.from(map.entries()).map(([label, count]) => {
+                if (includePercent) {
+                    return { label, count, percent: Number(((count / total) * 100).toFixed(1)) };
+                }
+                return { label, count };
+            });
+            out.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+            return out;
+        };
+
+        const byStatus = countField(uniqueRows, r => r.status || 'Submitted', false);
+        const byDomain = countField(uniqueRows, r => r.techInterest, true);
+        const byQualification = countField(uniqueRows, r => r.qualification, true);
+        const byBranch = countField(uniqueRows, r => r.branch, true);
+        const allInstitutions = countField(uniqueRows, r => r.institution, false);
+        const byInstitution = allInstitutions.slice(0, 15);
+        const byDuration = countField(uniqueRows, r => r.duration, true);
+        const byState = countField(uniqueRows, r => r.state, true);
+        const byGender = countField(uniqueRows, r => r.gender, true);
+
+        // Daily trend across ALL matching submissions (raw count per applied date)
+        const perDayMap = new Map();
+        for (const r of allRows) {
+            if (!r._dateIso) continue;
+            perDayMap.set(r._dateIso, (perDayMap.get(r._dateIso) || 0) + 1);
+        }
+        const perDay = Array.from(perDayMap.entries())
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .map(([date, count]) => ({ date, count }));
+
+        let peakDay = null;
+        for (const d of perDay) {
+            if (!peakDay || d.count > peakDay.count) {
+                peakDay = { date: d.date, count: d.count };
+            }
+        }
+        const avgPerDay = perDay.length > 0
+            ? Number((totalSubmissions / perDay.length).toFixed(1))
+            : 0;
+
+        // Duplicate groups across all matching rows (times > 1)
+        const groupMap = new Map();
+        for (const r of allRows) {
+            if (!r.name_norm || !r.dob_norm) continue;
+            const key = `${r.name_norm}||${r.dob_norm}`;
+            if (!groupMap.has(key)) {
+                groupMap.set(key, {
+                    name: r.name || r.name_norm,
+                    dob: r.dob_norm,
+                    applicationIds: []
+                });
+            }
+            groupMap.get(key).applicationIds.push(r.id);
+        }
+        const duplicateGroups = Array.from(groupMap.values())
+            .filter(g => g.applicationIds.length > 1)
+            .map(g => ({
+                name: g.name,
+                dob: g.dob,
+                times: g.applicationIds.length,
+                applicationIds: g.applicationIds
+            }))
+            .sort((a, b) => b.times - a.times || a.name.localeCompare(b.name));
+
+        const { serverNow } = getNowIST();
+        return {
+            summary: {
+                generatedAt: serverNow,
+                filters: {
+                    from: from || null,
+                    to: to || null,
+                    status: statusFilter && statusFilter.toLowerCase() !== 'all' ? statusFilter : null
+                },
+                totalSubmissions,
+                uniqueApplicants,
+                duplicateSubmissions,
+                byStatus,
+                byDomain,
+                byQualification,
+                byBranch,
+                byInstitution,
+                byDuration,
+                byState,
+                byGender,
+                perDay,
+                peakDay,
+                avgPerDay,
+                duplicateGroups
+            },
+            allInstitutions
+        };
+    }
+
+    async getInternshipSummary(filters = {}) {
+        const { summary } = await this._computeInternshipSummary(filters);
+        return summary;
+    }
+
+    async exportInternshipSummaryXlsx(filters = {}) {
+        const XLSX = require('xlsx');
+        const { summary, allInstitutions } = await this._computeInternshipSummary(filters);
+        const { dateStr } = getNowIST();
+
+        const autoCols = (rows) => {
+            if (!rows || rows.length === 0) return [];
+            const keys = Object.keys(rows[0]);
+            return keys.map(k => {
+                let maxLen = k.length;
+                for (const r of rows) {
+                    const val = r[k] !== undefined && r[k] !== null ? String(r[k]) : '';
+                    if (val.length > maxLen) maxLen = val.length;
+                }
+                return { wch: Math.min(Math.max(maxLen + 3, 12), 60) };
+            });
+        };
+
+        const addSheet = (wb, name, rows) => {
+            const safeRows = rows && rows.length > 0 ? rows : [{ Note: 'No data' }];
+            const ws = XLSX.utils.json_to_sheet(safeRows);
+            ws['!cols'] = autoCols(safeRows);
+            ws['!views'] = [{ state: 'frozen', ySplit: 1 }];
+            XLSX.utils.book_append_sheet(wb, ws, name);
+        };
+
+        const wb = XLSX.utils.book_new();
+
+        const summaryRows = [
+            { Metric: 'Report Generated At (IST)', Value: summary.generatedAt },
+            { Metric: 'Filter: From Date', Value: summary.filters.from || 'All' },
+            { Metric: 'Filter: To Date', Value: summary.filters.to || 'All' },
+            { Metric: 'Filter: Status', Value: summary.filters.status || 'All' },
+            { Metric: 'Total Submissions (all rows)', Value: summary.totalSubmissions },
+            { Metric: 'Unique Applicants (excl. DUPLICATE/cancelled/withdrawn)', Value: summary.uniqueApplicants },
+            { Metric: 'Duplicate Submissions', Value: summary.duplicateSubmissions },
+            { Metric: 'Peak Day', Value: summary.peakDay ? `${formatDateDDMonYYYY(summary.peakDay.date)} (${summary.peakDay.count})` : 'N/A' },
+            { Metric: 'Average Per Day', Value: summary.avgPerDay },
+            ...summary.byStatus.map(s => ({ Metric: `Status: ${s.label}`, Value: s.count }))
+        ];
+        addSheet(wb, 'Summary', summaryRows);
+
+        addSheet(wb, 'By Domain', summary.byDomain.map(r => ({
+            Domain: r.label,
+            'Unique Applicants': r.count,
+            'Percentage (%)': r.percent
+        })));
+
+        addSheet(wb, 'By Qualification', summary.byQualification.map(r => ({
+            Qualification: r.label,
+            'Unique Applicants': r.count,
+            'Percentage (%)': r.percent
+        })));
+
+        addSheet(wb, 'By Institution', allInstitutions.map(r => ({
+            Institution: r.label,
+            'Unique Applicants': r.count
+        })));
+
+        addSheet(wb, 'Daily Trend', summary.perDay.map(r => ({
+            Date: formatDateDDMonYYYY(r.date),
+            'ISO Date': r.date,
+            'Raw Submissions': r.count
+        })));
+
+        addSheet(wb, 'Duplicate Groups', summary.duplicateGroups.map(g => ({
+            Name: g.name,
+            DOB: formatDateDDMonYYYY(g.dob),
+            'Times Applied': g.times,
+            'Application IDs': g.applicationIds.join(', ')
+        })));
+
+        const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+        return {
+            buffer,
+            filename: `nitra_internship_summary_${dateStr}.xlsx`
+        };
+    }
+
+    async exportInternshipSummaryPdf(filters = {}) {
+        const PDFDocument = require('pdfkit');
+        const { summary } = await this._computeInternshipSummary(filters);
+        const { dateStr } = getNowIST();
+
+        // Built-in PDF standard fonts (Helvetica) use WinAnsi encoding.
+        // Replace en/em dashes and non-Latin-1 dashes/quotes so text never renders garbled.
+        const pdfText = (val) => {
+            if (val === null || val === undefined) return '';
+            return String(val)
+                .replace(/[\u2013\u2014\u2212]/g, '-')
+                .replace(/[\u2018\u2019]/g, "'")
+                .replace(/[\u201C\u201D]/g, '"')
+                .replace(/\u00A0/g, ' ');
+        };
+
+        const statusCount = (matchFn) => (summary.byStatus || [])
+            .filter(s => matchFn(String(s.label || '').toLowerCase()))
+            .reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+
+        const submittedCnt = statusCount(s => s === 'submitted');
+        const underReviewCnt = statusCount(s => s.includes('scrutiny') || s.includes('review') || s.includes('shortlisted') || s.includes('interview') || s.includes('correction'));
+        const selectedCnt = statusCount(s => s === 'approved' || s.includes('selected') || s.includes('started') || s.includes('completed') || s.includes('certificate'));
+        const rejectedCnt = statusCount(s => s === 'rejected');
+
+        return await new Promise((resolve, reject) => {
+            const doc = new PDFDocument({
+                size: 'A4',
+                margin: 40,
+                bufferPages: true,
+                info: {
+                    Title: 'NITRA Internship Applicant Summary Report',
+                    Author: 'NITRA Portal - NIC Odisha State Centre'
+                }
+            });
+
+            const chunks = [];
+            doc.on('data', chunk => chunks.push(chunk));
+            doc.on('end', () => {
+                resolve({
+                    buffer: Buffer.concat(chunks),
+                    filename: `nitra_internship_summary_${dateStr}.pdf`
+                });
+            });
+            doc.on('error', reject);
+
+            const pageWidth = doc.page.width;
+            const pageHeight = doc.page.height;
+            const left = doc.page.margins.left;
+            const contentWidth = pageWidth - doc.page.margins.left - doc.page.margins.right;
+            const bottomLimit = pageHeight - doc.page.margins.bottom - 26;
+
+            const ensureSpace = (neededHeight) => {
+                if (doc.y + neededHeight > bottomLimit) {
+                    doc.addPage();
+                }
+            };
+
+            // Report Header
+            doc.fillColor('#0f2c59').font('Helvetica-Bold').fontSize(13)
+                .text('NITRA - NIC Odisha State Centre | Internship Applicant Summary Report', left, doc.y, {
+                    width: contentWidth
+                });
+            doc.moveDown(0.3);
+            const filterDesc = [
+                `From: ${summary.filters.from ? formatDateDDMonYYYY(summary.filters.from) : 'All'}`,
+                `To: ${summary.filters.to ? formatDateDDMonYYYY(summary.filters.to) : 'All'}`,
+                `Status: ${summary.filters.status || 'All'}`
+            ].join('   |   ');
+            doc.fillColor('#475569').font('Helvetica').fontSize(8.5)
+                .text(pdfText(`Generated (IST): ${summary.generatedAt}   |   Filters: ${filterDesc}`), left, doc.y, {
+                    width: contentWidth
+                });
+            doc.moveDown(0.5);
+            doc.strokeColor('#cbd5e1').lineWidth(0.8).moveTo(left, doc.y).lineTo(left + contentWidth, doc.y).stroke();
+            doc.moveDown(0.7);
+
+            // Stat Boxes (3 x 3 grid)
+            const stats = [
+                { label: 'Total Submissions', value: String(summary.totalSubmissions) },
+                { label: 'Unique Applicants', value: String(summary.uniqueApplicants) },
+                { label: 'Duplicate Submissions', value: String(summary.duplicateSubmissions) },
+                { label: 'Peak Day', value: summary.peakDay ? `${formatDateDDMonYYYY(summary.peakDay.date)} (${summary.peakDay.count})` : 'N/A' },
+                { label: 'Avg / Day', value: String(summary.avgPerDay) },
+                { label: 'Submitted', value: String(submittedCnt) },
+                { label: 'Under Review', value: String(underReviewCnt) },
+                { label: 'Selected', value: String(selectedCnt) },
+                { label: 'Rejected', value: String(rejectedCnt) }
+            ];
+            const cols = 3;
+            const gap = 8;
+            const boxW = (contentWidth - gap * (cols - 1)) / cols;
+            const boxH = 38;
+            const startY = doc.y;
+
+            stats.forEach((st, idx) => {
+                const col = idx % cols;
+                const row = Math.floor(idx / cols);
+                const x = left + col * (boxW + gap);
+                const y = startY + row * (boxH + gap);
+                doc.save();
+                doc.roundedRect(x, y, boxW, boxH, 4).fillAndStroke('#f8fafc', '#cbd5e1');
+                doc.fillColor('#64748b').font('Helvetica').fontSize(7.5).text(pdfText(st.label), x + 8, y + 7, { width: boxW - 16, lineBreak: false });
+                doc.fillColor('#0f172a').font('Helvetica-Bold').fontSize(11).text(pdfText(st.value), x + 8, y + 19, { width: boxW - 16, lineBreak: false });
+                doc.restore();
+            });
+            doc.y = startY + Math.ceil(stats.length / cols) * (boxH + gap) + 6;
+
+            // Reusable table renderer with repeating headers & wrapping text
+            const drawTable = (title, columns, rows) => {
+                const headerH = 20;
+                ensureSpace(46 + headerH);
+
+                doc.fillColor('#0f2c59').font('Helvetica-Bold').fontSize(10.5)
+                    .text(pdfText(title), left, doc.y, { width: contentWidth });
+                doc.moveDown(0.25);
+
+                const drawHeaderRow = () => {
+                    const y = doc.y;
+                    doc.save();
+                    doc.rect(left, y, contentWidth, headerH).fill('#1e3a8a');
+                    let cx = left;
+                    for (const col of columns) {
+                        doc.fillColor('#ffffff').font('Helvetica-Bold').fontSize(8)
+                            .text(pdfText(col.label), cx + 5, y + 6, {
+                                width: col.width - 10,
+                                align: col.align || 'left',
+                                lineBreak: false
+                            });
+                        cx += col.width;
+                    }
+                    doc.restore();
+                    doc.y = y + headerH;
+                };
+
+                drawHeaderRow();
+
+                if (!rows || rows.length === 0) {
+                    const y = doc.y;
+                    doc.save();
+                    doc.rect(left, y, contentWidth, 18).fillAndStroke('#ffffff', '#e2e8f0');
+                    doc.fillColor('#64748b').font('Helvetica-Oblique').fontSize(8)
+                        .text('No data for the selected filters.', left + 6, y + 5, { width: contentWidth - 12 });
+                    doc.restore();
+                    doc.y = y + 18;
+                    doc.moveDown(0.6);
+                    return;
+                }
+
+                rows.forEach((row, rIdx) => {
+                    // Measure wrapped row height
+                    doc.font('Helvetica').fontSize(8);
+                    let maxCellH = 12;
+                    for (const col of columns) {
+                        const txt = pdfText(row[col.key]);
+                        const h = doc.heightOfString(txt, { width: col.width - 10, align: col.align || 'left' });
+                        if (h > maxCellH) maxCellH = h;
+                    }
+                    const rowH = Math.max(18, Math.ceil(maxCellH + 8));
+
+                    if (doc.y + rowH > bottomLimit) {
+                        doc.addPage();
+                        drawHeaderRow();
+                    }
+
+                    const y = doc.y;
+                    doc.save();
+                    doc.rect(left, y, contentWidth, rowH)
+                        .fillAndStroke(rIdx % 2 === 1 ? '#f8fafc' : '#ffffff', '#e2e8f0');
+                    let cx = left;
+                    for (const col of columns) {
+                        doc.fillColor('#1e293b').font('Helvetica').fontSize(8)
+                            .text(pdfText(row[col.key]), cx + 5, y + 4, {
+                                width: col.width - 10,
+                                align: col.align || 'left'
+                            });
+                        cx += col.width;
+                    }
+                    doc.restore();
+                    doc.y = y + rowH;
+                });
+
+                doc.moveDown(0.7);
+            };
+
+            const breakdownCols = [
+                { key: 'label', label: 'Category', width: contentWidth - 140, align: 'left' },
+                { key: 'count', label: 'Count', width: 70, align: 'right' },
+                { key: 'percent', label: 'Percent', width: 70, align: 'right' }
+            ];
+            const mapBreakdown = (list) => (list || []).map(i => ({
+                label: i.label,
+                count: i.count,
+                percent: `${i.percent}%`
+            }));
+
+            drawTable('By Domain', breakdownCols, mapBreakdown(summary.byDomain));
+            drawTable('By Qualification', breakdownCols, mapBreakdown(summary.byQualification));
+            drawTable('By Branch', breakdownCols, mapBreakdown(summary.byBranch));
+            drawTable('By Duration', breakdownCols, mapBreakdown(summary.byDuration));
+            drawTable('By State', breakdownCols, mapBreakdown(summary.byState));
+            drawTable('By Gender', breakdownCols, mapBreakdown(summary.byGender));
+
+            const totalUnique = summary.uniqueApplicants || 1;
+            drawTable(
+                'Top 15 Institutions',
+                breakdownCols,
+                (summary.byInstitution || []).map(i => ({
+                    label: i.label,
+                    count: i.count,
+                    percent: `${((Number(i.count) / totalUnique) * 100).toFixed(1)}%`
+                }))
+            );
+
+            drawTable(
+                'Daily Trend (Raw Submissions)',
+                [
+                    { key: 'date', label: 'Date', width: contentWidth - 90, align: 'left' },
+                    { key: 'count', label: 'Submissions', width: 90, align: 'right' }
+                ],
+                (summary.perDay || []).map(d => ({
+                    date: formatDateDDMonYYYY(d.date),
+                    count: d.count
+                }))
+            );
+
+            drawTable(
+                `Duplicate Groups (${(summary.duplicateGroups || []).length})`,
+                [
+                    { key: 'name', label: 'Applicant Name', width: 130, align: 'left' },
+                    { key: 'dob', label: 'DOB', width: 75, align: 'left' },
+                    { key: 'times', label: 'Times', width: 45, align: 'center' },
+                    { key: 'applicationIds', label: 'Application IDs', width: contentWidth - 250, align: 'left' }
+                ],
+                (summary.duplicateGroups || []).map(g => ({
+                    name: g.name,
+                    dob: formatDateDDMonYYYY(g.dob),
+                    times: g.times,
+                    applicationIds: (g.applicationIds || []).join(', ')
+                }))
+            );
+
+            // Add Page Numbers and Footer on every page
+            const range = doc.bufferedPageRange();
+            for (let i = range.start; i < range.start + range.count; i++) {
+                doc.switchToPage(i);
+                const footerY = doc.page.height - doc.page.margins.bottom - 14;
+                doc.save();
+                doc.strokeColor('#cbd5e1').lineWidth(0.5)
+                    .moveTo(left, footerY - 4)
+                    .lineTo(left + contentWidth, footerY - 4)
+                    .stroke();
+                doc.fillColor('#64748b').font('Helvetica').fontSize(7.5)
+                    .text('Generated from NITRA Portal', left, footerY, {
+                        width: contentWidth / 2,
+                        align: 'left',
+                        lineBreak: false
+                    });
+                doc.fillColor('#64748b').font('Helvetica').fontSize(7.5)
+                    .text(`Page ${i + 1} of ${range.count}`, left + contentWidth / 2, footerY, {
+                        width: contentWidth / 2,
+                        align: 'right',
+                        lineBreak: false
+                    });
+                doc.restore();
+            }
+
+            doc.end();
+        });
     }
 }
 

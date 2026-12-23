@@ -12,11 +12,9 @@ router.get('/', asyncHandler(masterDataController.getAll.bind(masterDataControll
 router.post('/add', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.addItem.bind(masterDataController)));
 router.post('/toggle', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.toggleItem.bind(masterDataController)));
 router.post('/edit', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.editItem.bind(masterDataController)));
-router.put('/edit', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.editItem.bind(masterDataController)));
 router.post('/delete', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.deleteItem.bind(masterDataController)));
 router.delete('/delete', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.deleteItem.bind(masterDataController)));
 router.post('/contact-info', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.updateContactInfo.bind(masterDataController)));
-router.put('/contact-info', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.updateContactInfo.bind(masterDataController)));
 router.post('/', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(masterDataController.saveAll.bind(masterDataController)));
 
 module.exports = router;

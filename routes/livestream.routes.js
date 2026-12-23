@@ -16,7 +16,6 @@ router.get('/comments', asyncHandler(livestreamController.getComments.bind(lives
 router.post('/comments', sanitizeBody, asyncHandler(livestreamController.addComment.bind(livestreamController)));
 router.get('/:id', asyncHandler(livestreamController.getById.bind(livestreamController)));
 router.post('/:id', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(livestreamController.update.bind(livestreamController)));
-router.put('/:id', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(livestreamController.update.bind(livestreamController)));
 router.delete('/:id', requireRole(ROLES.ADMIN), asyncHandler(livestreamController.delete.bind(livestreamController)));
 router.post('/:id/delete', requireRole(ROLES.ADMIN), asyncHandler(livestreamController.delete.bind(livestreamController)));
 router.post('/', requireRole(ROLES.ADMIN), sanitizeBody, asyncHandler(livestreamController.create.bind(livestreamController)));

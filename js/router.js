@@ -45,6 +45,18 @@ class NitraRouter {
             document.querySelectorAll(".dropdown-toggle").forEach(t => t.setAttribute("aria-expanded", "false"));
         }
 
+        // Close and remove Internship Terms modal & backdrop when leaving internship routes
+        if (hash !== "#internships" && hash !== "#apply-internship" && hash !== "#internship-apply") {
+            if (typeof closeInternshipTermsModal === "function") {
+                closeInternshipTermsModal(false);
+            } else if (typeof window.closeInternshipTermsModal === "function") {
+                window.closeInternshipTermsModal(false);
+            } else {
+                const termsBackdrop = document.getElementById("internship-terms-modal-backdrop");
+                if (termsBackdrop) termsBackdrop.remove();
+            }
+        }
+
         // Stop homepage live carousel interval when leaving #home
         if (hash !== "#home") {
             if (window.homeLiveInterval) {

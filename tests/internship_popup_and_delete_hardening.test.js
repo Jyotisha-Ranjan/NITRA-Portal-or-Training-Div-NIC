@@ -1,6 +1,6 @@
 // tests/internship_popup_and_delete_hardening.test.js
 // Automated verification suite for:
-// 1. Pop-up flag persistence and boolean coercion (true, false, "false", 0, 1) across POST, PUT, PATCH
+// 1. Pop-up flag persistence and boolean coercion (true, false, "false", 0, 1) across POST, PATCH
 // 2. Non-admins get 403 on toggle and application delete
 // 3. Application delete removes row, dependent rows, unlinks files, and returns 404 for unknown IDs
 // 4. Seeder hard guard: refuses to seed fixtures into real nitra.db
@@ -110,16 +110,16 @@ async function run() {
         console.log('  ✓ String "true" correctly turns pop-up ON and persists');
 
         // 1.3: Toggle OFF with string "false"
-        res = await request('PUT', '/api/settings/internship-popup', {
+        res = await request('POST', '/api/settings/internship-popup', {
             'Content-Type': 'application/json',
             'Cookie': adminCookie
         }, { enabled: 'false' });
-        assert.strictEqual(res.status, 200, 'PUT with "false" should return 200');
+        assert.strictEqual(res.status, 200, 'POST with "false" should return 200');
         assert.strictEqual(res.data.internshipPopupEnabled, 0);
 
         check = await request('GET', '/api/settings');
         assert.strictEqual(check.data.internshipPopupEnabled, 0, 'GET /settings should persist 0 (OFF)');
-        console.log('  ✓ String "false" correctly turns pop-up OFF via PUT');
+        console.log('  ✓ String "false" correctly turns pop-up OFF via POST');
 
         // 1.4: Toggle ON with integer 1
         res = await request('PATCH', '/api/settings/internship-popup', {

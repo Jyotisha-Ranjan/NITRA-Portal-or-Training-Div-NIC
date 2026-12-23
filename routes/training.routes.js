@@ -14,7 +14,7 @@ router.get('/:id', asyncHandler(trainingController.getById.bind(trainingControll
 router.get('/:id/registrations', requireRole(ROLES.ADMIN), asyncHandler(trainingController.getRegistrations.bind(trainingController)));
 router.post('/', requireRole(ROLES.ADMIN), validateTrainingPayload, asyncHandler(trainingController.create.bind(trainingController)));
 router.post('/:id/upload', requireRole(ROLES.ADMIN), uploadTrainingMediaFiles, validateDocumentSignatures, asyncHandler(trainingController.uploadMedia.bind(trainingController)));
-router.put('/:id', requireRole(ROLES.ADMIN), validateTrainingPayload, asyncHandler(trainingController.update.bind(trainingController)));
+router.post('/:id', requireRole(ROLES.ADMIN), validateTrainingPayload, asyncHandler(trainingController.update.bind(trainingController)));
 router.post('/:id/update', requireRole(ROLES.ADMIN), validateTrainingPayload, asyncHandler(trainingController.update.bind(trainingController)));
 router.delete('/:id', requireRole(ROLES.ADMIN), asyncHandler(trainingController.delete.bind(trainingController)));
 router.post('/:id/delete', requireRole(ROLES.ADMIN), asyncHandler(trainingController.delete.bind(trainingController)));

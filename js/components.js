@@ -877,10 +877,41 @@ function closeHeroAnnouncementModal() {
 }
 window.closeHeroAnnouncementModal = closeHeroAnnouncementModal;
 
+function formatDisplayDateIST(isoDate) {
+    if (!isoDate) return '';
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const m = String(isoDate).trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(isoDate);
+    const idx = parseInt(m[2], 10) - 1;
+    const day = parseInt(m[3], 10);
+    if (idx < 0 || idx > 11 || isNaN(day)) return String(isoDate);
+    return `${day} ${months[idx]} ${m[1]}`;
+}
+
+function buildInternshipClosedBannerText(status) {
+    if (!status || status.isOpen) return '';
+    if (status.reason === 'NOT_STARTED' && status.startDate) {
+        return `Applications open from ${formatDisplayDateIST(status.startDate)}.`;
+    }
+    if (status.reason === 'CLOSED' && status.startDate && status.endDate) {
+        return `Applications are closed. Window was ${formatDisplayDateIST(status.startDate)} to ${formatDisplayDateIST(status.endDate)}.`;
+    }
+    if (status.reason === 'NO_WINDOW_CONFIGURED') {
+        return 'No internship application window is currently configured.';
+    }
+    return status.message || 'Applications are currently closed.';
+}
+
 async function renderInternships() {
     const mainContainer = document.getElementById("main-content");
-    const mData = await db.getMasterData();
-    const settings = await db.getSettings();
+    const [mData, settings, appStatus] = await Promise.all([
+        db.getMasterData(),
+        db.getSettings(),
+        db.getInternshipApplicationStatus().catch(() => null)
+    ]);
+    window._internshipAppStatus = appStatus;
+    const isApplyOpen = appStatus ? Boolean(appStatus.isOpen) : true;
+    const closedBannerText = !isApplyOpen ? buildInternshipClosedBannerText(appStatus) : '';
 
     const durationsList = (mData.durations && mData.durations.length > 0)
         ? mData.durations.filter(d => d.active).map(d => `
@@ -927,8 +958,21 @@ async function renderInternships() {
                         <h3>Odisha State-Specific Internship</h3>
                         <p class="text-sm text-secondary">Apply directly to the Training Division of NIC Odisha State Centre, Bhubaneswar. Work on localized state governance projects, dashboards, and research assignments.</p>
                     </div>
+                    ${isApplyOpen
+                        ? (appStatus && appStatus.mode === 'MANUAL'
+                            ? `<div class="alert alert-success text-xs mt-3 mb-0 py-2 px-3" role="status"><i class="fas fa-check-circle me-1"></i> Applications are open.</div>`
+                            : (appStatus && appStatus.startDate && appStatus.endDate
+                                ? `<div class="alert alert-success text-xs mt-3 mb-0 py-2 px-3" role="status"><i class="fas fa-check-circle me-1"></i> Applications open: ${escapeHtml(formatDisplayDateIST(appStatus.startDate))} to ${escapeHtml(formatDisplayDateIST(appStatus.endDate))}</div>`
+                                : ''))
+                        : `<div class="alert alert-warning text-xs mt-3 mb-0 py-2 px-3" role="alert">
+                                <i class="fas fa-lock me-1"></i> ${escapeHtml(closedBannerText)}
+                           </div>`
+                    }
                     <div class="mt-4 grid grid-2-col gap-sm">
-                        <a href="#apply-internship" onclick="openInternshipApplyModal(event)" class="btn btn-primary">Apply on NITRA</a>
+                        ${isApplyOpen
+                            ? `<a href="#apply-internship" onclick="openInternshipApplyModal(event)" class="btn btn-primary">Apply on NITRA</a>`
+                            : `<button type="button" class="btn btn-secondary" disabled style="cursor:not-allowed;opacity:0.75;"><i class="fas fa-lock me-1"></i> ${appStatus && appStatus.reason === 'NOT_STARTED' && appStatus.startDate ? `Opens on ${escapeHtml(formatDisplayDateIST(appStatus.startDate))}` : 'Applications Closed'}</button>`
+                        }
                         <a href="#track-internship" class="btn btn-outline-primary">Track Application</a>
                     </div>
                 </div>
@@ -1260,13 +1304,44 @@ async function renderApplyInternship(params = {}) {
         document.getElementById("mainContent") ||
         document.getElementById("contentArea");
     if (!mainContainer) return;
+
+    // Check server-side application window BEFORE showing Terms modal or form
+    const appStatus = await db.getInternshipApplicationStatus().catch(() => null);
+    window._internshipAppStatus = appStatus;
+    if (appStatus && !appStatus.isOpen) {
+        const msg = buildInternshipClosedBannerText(appStatus);
+        const windowLine = (appStatus.startDate && appStatus.endDate)
+            ? `<p class="text-sm text-muted mb-3">Application window: <strong>${escapeHtml(formatDisplayDateIST(appStatus.startDate))}</strong> to <strong>${escapeHtml(formatDisplayDateIST(appStatus.endDate))}</strong></p>`
+            : '';
+        mainContainer.innerHTML = `
+            <div class="breadcrumbs"><a href="#home">Home</a> / <a href="#internships">Internships</a> / Apply</div>
+            <section class="max-w-600 mx-auto mb-5">
+                <div class="card glass-card p-5 text-center shadow-sm">
+                    <div class="text-warning mb-3" style="font-size: 3rem;"><i class="fas fa-calendar-times"></i></div>
+                    <h2 class="fw-bold mb-2">Applications Closed</h2>
+                    <p class="text-secondary mb-2">${escapeHtml(msg)}</p>
+                    ${windowLine}
+                    <div class="d-flex justify-content-center gap-2 flex-wrap mt-4">
+                        <a href="#internships" class="btn btn-primary"><i class="fas fa-arrow-left me-1"></i> Back to Internships</a>
+                        <a href="#track-internship" class="btn btn-outline-primary"><i class="fas fa-search me-1"></i> Track Application</a>
+                    </div>
+                </div>
+            </section>
+        `;
+        return;
+    }
+
     const [mData, indiaStatesDistricts] = await Promise.all([
         db.getMasterData(),
         loadIndiaStatesDistricts()
     ]);
     const editId = (params && (params.edit || params.id)) ? (params.edit || params.id).trim().toUpperCase() : "";
+    const editSession = window._internshipEditSession && window._internshipEditSession.id && (!editId || window._internshipEditSession.id.toUpperCase() === editId)
+        ? window._internshipEditSession
+        : null;
+    const isTokenEdit = Boolean(editSession && editSession.token);
 
-    if (!editId && typeof hasAcceptedInternshipTerms === 'function' && !hasAcceptedInternshipTerms()) {
+    if (!editId && !isTokenEdit && typeof hasAcceptedInternshipTerms === 'function' && !hasAcceptedInternshipTerms()) {
         openInternshipTermsModal(
             document.activeElement,
             () => renderApplyInternship(params),
@@ -1282,8 +1357,15 @@ async function renderApplyInternship(params = {}) {
     }
 
     let existingApp = null;
-    if (editId) {
-        existingApp = await db.getApplicationById(editId);
+    if (isTokenEdit) {
+        try {
+            existingApp = await db.getInternshipApplicationForEdit(editSession.id, editSession.token);
+        } catch (err) {
+            window._internshipEditSession = null;
+            alert(err.message || "Unable to load application for editing.");
+        }
+    } else if (editId) {
+        existingApp = await db.getApplicationById(editId).catch(() => null);
     }
 
     // Generate option elements from master data
@@ -1349,8 +1431,8 @@ async function renderApplyInternship(params = {}) {
                     <div class="step" id="step-header-4">4. Review</div>
                 </div>
 
-                <form id="internship-form" onsubmit="handleInternshipSubmit(event, '${editId}')">
-                    
+                <form id="internship-form" onsubmit="handleInternshipSubmit(event, '${existingApp ? escapeHtml(existingApp.id) : escapeHtml(editId)}')">
+                    ${existingApp ? `<div class="alert alert-info text-xs py-2 px-3 mb-3"><i class="fas fa-edit me-1"></i> Editing existing application: <strong class="font-mono">${escapeHtml(existingApp.id)}</strong> (Application ID is locked)</div>` : ''}
                     <!-- STEP 1: PERSONAL DETAILS -->
                     <div class="stepper-content active" id="step-body-1">
                         <div class="border-bottom pb-1 mb-3">
@@ -1406,6 +1488,19 @@ async function renderApplyInternship(params = {}) {
                                 <label for="app_address">Correspondence Address <span class="text-danger">*</span></label>
                                 <textarea id="app_address" class="form-control" rows="2" placeholder="Complete address detail"></textarea>
                                 <div class="field-error-msg text-danger text-xs mt-1" id="err_app_address" style="display:none;"></div>
+                            </div>
+                        </div>
+                        <div id="duplicate-warning-banner" class="alert alert-warning mt-3 mb-0" style="display:none;" role="alert">
+                            <div class="d-flex align-items-start gap-2">
+                                <i class="fas fa-exclamation-triangle mt-1"></i>
+                                <div>
+                                    <div class="fw-semibold mb-1">You have already applied. Only one application per applicant is allowed. To change your application, use your Application ID.</div>
+                                    <div id="duplicate-warning-detail" class="text-xs text-muted mb-2"></div>
+                                    <div class="d-flex gap-2 flex-wrap">
+                                        <button type="button" class="btn btn-sm btn-primary" onclick="openEditAccessModal()"><i class="fas fa-edit me-1"></i> Edit my application</button>
+                                        <a href="#track-internship" class="btn btn-sm btn-outline-primary"><i class="fas fa-search me-1"></i> Track application</a>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="d-flex justify-content-end mt-4">
@@ -1661,6 +1756,17 @@ async function renderApplyInternship(params = {}) {
         formEl.addEventListener("input", handleInternshipFormInput);
         formEl.addEventListener("change", saveFormDraft);
     }
+    // Check duplicate on blur of personal identity fields when all 4 are filled
+    ["app_name", "app_dob", "app_mobile", "app_email"].forEach(fid => {
+        const el = document.getElementById(fid);
+        if (el) {
+            el.addEventListener("blur", () => {
+                if (!window._internshipEditSession) {
+                    checkStep1Duplicate({ silentIfIncomplete: true });
+                }
+            });
+        }
+    });
     window.addEventListener("beforeunload", window.handleFormBeforeUnload);
 }
 
@@ -2316,7 +2422,127 @@ function renderReviewSummary() {
     `;
 }
 
-function goToStep(stepNum) {
+async function checkStep1Duplicate(options = {}) {
+    const nameEl = document.getElementById("app_name");
+    const dobEl = document.getElementById("app_dob");
+    const mobileEl = document.getElementById("app_mobile");
+    const emailEl = document.getElementById("app_email");
+    const banner = document.getElementById("duplicate-warning-banner");
+    const detail = document.getElementById("duplicate-warning-detail");
+
+    const fullName = nameEl ? nameEl.value.trim() : "";
+    const dob = dobEl ? dobEl.value.trim() : "";
+    const mobile = mobileEl ? mobileEl.value.trim() : "";
+    const email = emailEl ? emailEl.value.trim() : "";
+
+    if (!fullName || !dob || !mobile || !email) {
+        if (banner && !options.keepBanner) banner.style.display = "none";
+        return { duplicate: false };
+    }
+
+    try {
+        const res = await db.checkInternshipDuplicate({ fullName, dob, mobile, email });
+        if (res && res.duplicate) {
+            showDuplicateWarningBanner(res);
+            return res;
+        }
+        if (banner) banner.style.display = "none";
+        return { duplicate: false };
+    } catch (e) {
+        return { duplicate: false, error: e };
+    }
+}
+
+function showDuplicateWarningBanner(info = {}) {
+    const banner = document.getElementById("duplicate-warning-banner");
+    const detail = document.getElementById("duplicate-warning-detail");
+    if (detail) {
+        const hint = info.maskedApplicationHint ? `Existing reference: <strong>${escapeHtml(info.maskedApplicationHint)}</strong>` : "";
+        const matched = Array.isArray(info.matchedOn) && info.matchedOn.length > 0
+            ? ` (matched on: ${escapeHtml(info.matchedOn.join(', '))})`
+            : "";
+        detail.innerHTML = hint + matched;
+    }
+    if (banner) {
+        banner.style.display = "block";
+        banner.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+}
+
+function openEditAccessModal() {
+    let modal = document.getElementById("edit-access-verify-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "edit-access-verify-modal";
+        modal.className = "modal";
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 460px;">
+                <span class="close-btn" onclick="document.getElementById('edit-access-verify-modal').style.display='none'">&times;</span>
+                <h3 class="mb-2"><i class="fas fa-user-check text-primary me-2"></i>Edit My Application</h3>
+                <p class="text-xs text-secondary mb-3">Enter your Application ID, Date of Birth, and registered Mobile Number or Email ID to verify access. Editing is allowed only while applications are open and status is "Submitted".</p>
+                <div id="edit-verify-error" class="alert alert-danger text-xs py-2 px-3 mb-3" style="display:none;"></div>
+                <form onsubmit="handleEditAccessVerifySubmit(event)">
+                    <div class="form-group mb-2">
+                        <label class="text-xs fw-semibold">Application ID <span class="text-danger">*</span></label>
+                        <input type="text" id="ev_app_id" class="form-control form-control-sm" required placeholder="e.g. NITRA-INT-2026-175">
+                    </div>
+                    <div class="form-group mb-2">
+                        <label class="text-xs fw-semibold">Date of Birth <span class="text-danger">*</span></label>
+                        <input type="date" id="ev_dob" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="text-xs fw-semibold">Registered Mobile Number or Email ID <span class="text-danger">*</span></label>
+                        <input type="text" id="ev_contact" class="form-control form-control-sm" required placeholder="10-digit mobile or email">
+                    </div>
+                    <div class="d-flex justify-content-end gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" onclick="document.getElementById('edit-access-verify-modal').style.display='none'">Cancel</button>
+                        <button type="submit" id="ev_submit_btn" class="btn btn-sm btn-primary"><i class="fas fa-unlock me-1"></i> Verify &amp; Load</button>
+                    </div>
+                </form>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+    const errBox = document.getElementById("edit-verify-error");
+    if (errBox) { errBox.style.display = "none"; errBox.textContent = ""; }
+    const dobFromForm = document.getElementById("app_dob");
+    const mobileFromForm = document.getElementById("app_mobile");
+    const emailFromForm = document.getElementById("app_email");
+    if (dobFromForm && dobFromForm.value) document.getElementById("ev_dob").value = dobFromForm.value;
+    if (mobileFromForm && mobileFromForm.value) document.getElementById("ev_contact").value = mobileFromForm.value;
+    else if (emailFromForm && emailFromForm.value) document.getElementById("ev_contact").value = emailFromForm.value;
+    modal.style.display = "flex";
+}
+
+async function handleEditAccessVerifySubmit(e) {
+    e.preventDefault();
+    const errBox = document.getElementById("edit-verify-error");
+    const btn = document.getElementById("ev_submit_btn");
+    const applicationId = document.getElementById("ev_app_id").value.trim();
+    const dob = document.getElementById("ev_dob").value.trim();
+    const contact = document.getElementById("ev_contact").value.trim();
+    if (errBox) errBox.style.display = "none";
+    if (btn) btn.disabled = true;
+    try {
+        const res = await db.verifyInternshipEditAccess({ applicationId, dob, contact });
+        window._internshipEditSession = { id: res.applicationId || applicationId, token: res.editToken };
+        document.getElementById("edit-access-verify-modal").style.display = "none";
+        await renderApplyInternship({ edit: res.applicationId || applicationId });
+    } catch (err) {
+        if (errBox) {
+            errBox.textContent = err.message || "Verification failed. Please check your details.";
+            errBox.style.display = "block";
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+window.checkStep1Duplicate = checkStep1Duplicate;
+window.openEditAccessModal = openEditAccessModal;
+window.handleEditAccessVerifySubmit = handleEditAccessVerifySubmit;
+
+async function goToStep(stepNum) {
     const activeHeader = document.querySelector(".form-stepper .step.active");
     const currentStep = activeHeader ? parseInt(activeHeader.id.replace("step-header-", ""), 10) : 1;
 
@@ -2328,6 +2554,13 @@ function goToStep(stepNum) {
                 const input = document.getElementById(fid);
                 if (input && !input.checkValidity()) {
                     input.reportValidity();
+                    return false;
+                }
+            }
+            // Enforce duplicate check on Next regardless of session draft
+            if (!window._internshipEditSession) {
+                const dupRes = await checkStep1Duplicate({ silentIfIncomplete: false });
+                if (dupRes && dupRes.duplicate) {
                     return false;
                 }
             }
@@ -2512,7 +2745,40 @@ async function handleInternshipSubmit(e, editId = "") {
     }
 
     try {
-        const newId = await db.addApplication(formData);
+        // Re-check application window right before final submit
+        const liveStatus = await db.getInternshipApplicationStatus().catch(() => null);
+        if (liveStatus && !liveStatus.isOpen) {
+            alert(buildInternshipClosedBannerText(liveStatus));
+            await renderApplyInternship({});
+            return;
+        }
+
+        const editSession = window._internshipEditSession;
+        const isTokenEdit = Boolean(editSession && editSession.token && editSession.id);
+
+        if (!isTokenEdit) {
+            const dupCheck = await db.checkInternshipDuplicate({
+                fullName: document.getElementById("app_name").value.trim(),
+                dob: document.getElementById("app_dob").value,
+                mobile: document.getElementById("app_mobile").value.trim(),
+                email: document.getElementById("app_email").value.trim()
+            }).catch(() => ({ duplicate: false }));
+            if (dupCheck && dupCheck.duplicate) {
+                goToStep(1);
+                showDuplicateWarningBanner(dupCheck);
+                alert("You have already applied. Only one application per applicant is allowed. To change your application, use your Application ID.");
+                return;
+            }
+        }
+
+        let newId;
+        if (isTokenEdit) {
+            const updateRes = await db.updateInternshipApplicationWithToken(editSession.id, formData, editSession.token);
+            newId = (updateRes && updateRes.id) || editSession.id;
+            window._internshipEditSession = null;
+        } else {
+            newId = await db.addApplication(formData);
+        }
 
         // Clear local & session storage drafts on successful submission
         localStorage.removeItem("nitra_internship_draft");
@@ -2555,6 +2821,17 @@ async function handleInternshipSubmit(e, editId = "") {
         }
     } catch (err) {
         console.error("Submission failed:", err);
+        if (err && (err.status === 409 || err.code === 'DUPLICATE_APPLICATION')) {
+            goToStep(1);
+            showDuplicateWarningBanner(err.data || {});
+            alert("You have already applied. Only one application per applicant is allowed. To change your application, use your Application ID.");
+            return;
+        }
+        if (err && (err.status === 403 || err.code === 'APPLICATIONS_CLOSED')) {
+            alert(err.message || "Applications are currently closed.");
+            await renderApplyInternship({});
+            return;
+        }
         const msg = err && err.message ? err.message : "Failed to submit application. Please check all form fields and try again.";
         alert("Application Submission Notice: " + msg);
     }
@@ -3014,6 +3291,7 @@ function getStatusColor(status) {
         case "Completed": return "badge-info";
         case "Certificate Issued / Closed": return "badge-dark";
         case "Rejected": return "badge-danger";
+        case "DUPLICATE": return "badge-secondary";
         default: return "badge-light";
     }
 }
@@ -4648,21 +4926,6 @@ async function renderProductPresentation(params = {}) {
     const mainContainer = document.getElementById("main-content");
     const mData = await db.getMasterData();
     const editId = (params && (params.edit || params.id)) ? (params.edit || params.id).trim().toUpperCase() : "";
-
-    if (!editId && typeof hasAcceptedInternshipTerms === 'function' && !hasAcceptedInternshipTerms()) {
-        openInternshipTermsModal(
-            document.activeElement,
-            () => renderApplyInternship(params),
-            () => {
-                if (typeof router !== 'undefined' && typeof router.navigateTo === 'function') {
-                    router.navigateTo("#internships");
-                } else {
-                    window.location.hash = "#internships";
-                }
-            }
-        );
-        return;
-    }
 
     let existingDemo = null;
     if (editId) {
@@ -7146,6 +7409,29 @@ async function renderAdminTabInternships() {
     const isAdmin = currentUser && currentUser.role === 'admin';
     const isInternOpen = portalSettings && (portalSettings.internshipRegistrationOpen === 1 || portalSettings.internshipRegistrationOpen === true || portalSettings.internshipRegistrationOpen === '1' || portalSettings.internshipRegistrationOpen === undefined);
     const isPopupOn = portalSettings ? (portalSettings.internshipPopupEnabled === 1 || portalSettings.internshipPopupEnabled === true || portalSettings.internshipPopupEnabled === '1' || portalSettings.internshipPopupEnabled === undefined) : true;
+    const appWindowStatus = await db.getInternshipApplicationStatus().catch(() => null);
+    window._internshipAppStatus = appWindowStatus;
+    const isManualOverrideOn = appWindowStatus
+        ? appWindowStatus.mode === 'MANUAL'
+        : (portalSettings && portalSettings.internship_applications_enabled !== undefined ? Number(portalSettings.internship_applications_enabled) === 1 : false);
+    let liveStatusChipHtml = '';
+    if (appWindowStatus) {
+        if (appWindowStatus.reason === 'OPEN_MANUAL') {
+            liveStatusChipHtml = `<span class="badge bg-warning text-dark text-xs py-1 px-2" id="internship-live-status-chip"><i class="fas fa-bolt me-1"></i>OPEN (MANUAL – by admin)</span>`;
+        } else if (appWindowStatus.isOpen) {
+            const range = (appWindowStatus.startDate && appWindowStatus.endDate)
+                ? ` ${formatDisplayDateIST(appWindowStatus.startDate)} - ${formatDisplayDateIST(appWindowStatus.endDate)}`
+                : '';
+            liveStatusChipHtml = `<span class="badge bg-success text-xs py-1 px-2" id="internship-live-status-chip"><i class="fas fa-circle me-1"></i>OPEN (AUTO)${escapeHtml(range)}</span>`;
+        } else if (appWindowStatus.reason === 'NOT_STARTED') {
+            const opensText = appWindowStatus.startDate ? ` (opens ${formatDisplayDateIST(appWindowStatus.startDate)})` : '';
+            liveStatusChipHtml = `<span class="badge bg-info text-dark text-xs py-1 px-2" id="internship-live-status-chip"><i class="fas fa-clock me-1"></i>NOT STARTED${escapeHtml(opensText)}</span>`;
+        } else if (appWindowStatus.reason === 'NO_WINDOW_CONFIGURED') {
+            liveStatusChipHtml = `<span class="badge bg-secondary text-xs py-1 px-2" id="internship-live-status-chip"><i class="fas fa-calendar-minus me-1"></i>NO WINDOW CONFIGURED</span>`;
+        } else {
+            liveStatusChipHtml = `<span class="badge bg-danger text-xs py-1 px-2" id="internship-live-status-chip"><i class="fas fa-lock me-1"></i>CLOSED (AUTO)</span>`;
+        }
+    }
     const adminPopups = isAdmin ? await db.getPopups().catch(() => []) : [];
     window._adminPopupsCache = adminPopups;
 
@@ -7180,6 +7466,7 @@ async function renderAdminTabInternships() {
                             <button type="button" onclick="openInternshipDrawer('${a.id}')" class="action-dropdown-item"><i class="far fa-edit text-primary"></i> Actions / Scrutiny</button>
                             <button type="button" onclick="openExtendInternshipModal('${a.id}')" class="action-dropdown-item"><i class="fas fa-calendar-plus text-info"></i> Extend Internship</button>
                             <button type="button" onclick="exportSingleApplicantExcel('${a.id}')" class="action-dropdown-item"><i class="fas fa-file-excel text-success"></i> Export Applicant Details</button>
+                            ${isAdmin && String(a.status || '').toUpperCase() !== 'DUPLICATE' ? `<button type="button" onclick="markApplicationAsDuplicate('${a.id}')" class="action-dropdown-item text-warning"><i class="fas fa-clone text-warning"></i> Mark as Duplicate</button>` : ''}
                             ${isAdmin ? `<button type="button" onclick="deleteApplicationRecord('${a.id}')" class="action-dropdown-item text-danger"><i class="fas fa-trash-alt text-danger"></i> Delete</button>` : ''}
                         </div>
                     </div>
@@ -7190,13 +7477,23 @@ async function renderAdminTabInternships() {
 
     container.innerHTML = `
         <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-            <h3 class="m-0"><i class="fas fa-user-graduate text-primary me-2"></i>Internship Portal</h3>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <h3 class="m-0"><i class="fas fa-user-graduate text-primary me-2"></i>Internship Portal</h3>
+                ${liveStatusChipHtml}
+            </div>
             <div class="d-flex gap-2 flex-wrap align-items-center">
                 ${isAdmin ? `
+                    <div class="d-flex flex-column align-items-end">
+                        <button type="button" id="toggle-accept-applications-btn" class="btn btn-sm ${isManualOverrideOn ? 'btn-warning text-dark fw-semibold' : 'btn-outline-secondary'}" onclick="toggleInternshipApplicationsSwitch(${isManualOverrideOn ? 'false' : 'true'})" title="OFF = follows pop-up dates; ON = force open immediately" aria-pressed="${isManualOverrideOn ? 'true' : 'false'}">
+                            <i class="fas ${isManualOverrideOn ? 'fa-toggle-on' : 'fa-toggle-off'} me-1"></i> Manual Open: ${isManualOverrideOn ? 'ON' : 'OFF'}
+                        </button>
+                        <small class="text-muted" style="font-size:0.68rem;">OFF = follows pop-up dates</small>
+                    </div>
                     <button type="button" id="toggle-internship-popup-btn" class="btn btn-sm ${isPopupOn ? 'btn-outline-success' : 'btn-outline-secondary'}" onclick="toggleInternshipPopupState()" title="Show or hide the Internship Opportunity pop-up on the public site" aria-pressed="${isPopupOn ? 'true' : 'false'}">
                         <i class="fas ${isPopupOn ? 'fa-toggle-on text-success' : 'fa-toggle-off text-muted'} me-1"></i> Internship Pop-up: ${isPopupOn ? 'ON' : 'OFF'}
                     </button>
                 ` : ''}
+                ${isAdmin ? `<button type="button" onclick="openInternshipSummaryModal()" class="btn btn-sm btn-outline-primary"><i class="fas fa-chart-bar me-1"></i> Summary Report</button>` : ''}
                 <button onclick="exportToCsv('internships')" class="btn btn-sm btn-outline-success"><i class="fas fa-file-excel me-1"></i> Export Applicant Details</button>
             </div>
         </div>
@@ -12075,23 +12372,40 @@ async function refreshSystemHealthMetrics() {
 // ----------------------------------------------------
 
 async function exportToCsv(type) {
-    let csvContent = "data:text/csv;charset=utf-8,";
+    const csvCell = (val) => {
+        const s = (val === null || val === undefined) ? '' : String(val);
+        return `"${s.replace(/"/g, '""')}"`;
+    };
+    let csvRows = "";
 
     if (type === "internships") {
         const apps = await db.getApplications();
-        csvContent += "Application ID,Applicant Name,Qualification,Branch,Institution,Tech Interest,Duration,Status,Applied Date\n";
+        csvRows += "Application ID,Applicant Name,Qualification,Branch,Institution,Tech Interest,Duration,Status,Applied Date\r\n";
         apps.forEach(a => {
-            csvContent += `"${a.id}","${a.name}","${a.qualification}","${a.branch}","${a.institution}","${a.techInterest}","${a.duration}","${a.status}","${a.appliedDate}"\n`;
+            csvRows += [
+                csvCell(a.id),
+                csvCell(a.name),
+                csvCell(a.qualification),
+                csvCell(a.branch),
+                csvCell(a.institution),
+                csvCell(a.techInterest),
+                csvCell(a.duration),
+                csvCell(a.status),
+                csvCell(a.appliedDate)
+            ].join(",") + "\r\n";
         });
     }
 
-    const encodedUri = encodeURI(csvContent);
+    // Write UTF-8 with BOM so Excel renders en dashes (–) and Unicode characters properly
+    const blob = new Blob(["\uFEFF" + csvRows], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
+    link.setAttribute("href", url);
     link.setAttribute("download", `nitra_${type}_export.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function escapeHtml(text) {
@@ -16071,7 +16385,7 @@ function openInternshipTermsModal(openerEl, onProceed, onCancel) {
         dialog.focus();
     }
 
-    _termsModalKeyHandler = function(evt) {
+    _termsModalKeyHandler = function (evt) {
         if (evt.key === "Escape") {
             evt.preventDefault();
             closeInternshipTermsModal(true);
@@ -16272,7 +16586,7 @@ function downloadNocFormatDocx() {
 </body>
 </html>`;
 
-    const fileName = "NITRA_NOC_Format.docx";
+    const fileName = "NITRA_NOC_Format.doc";
     const blob = new Blob(['\ufeff' + htmlContent], {
         type: 'application/msword;charset=utf-8'
     });
@@ -16662,6 +16976,304 @@ async function toggleInternshipPopupState() {
         btn.disabled = false;
     }
 }
+async function toggleInternshipApplicationsSwitch(nextState) {
+    const btn = document.getElementById("toggle-accept-applications-btn");
+    if (btn) btn.disabled = true;
+    try {
+        await db.setInternshipApplicationSwitch(Boolean(nextState));
+        await renderAdminTabInternships();
+    } catch (err) {
+        alert("Failed to update Manual Open override: " + (err.message || err));
+        if (btn) btn.disabled = false;
+    }
+}
+window.toggleInternshipApplicationsSwitch = toggleInternshipApplicationsSwitch;
+
+async function markApplicationAsDuplicate(appId) {
+    if (!confirm(`Mark application "${appId}" as DUPLICATE? It will be excluded from normal counts but kept in exports.`)) return;
+    try {
+        const res = await db.updateApplicationStatus(appId, 'DUPLICATE', 'Marked as duplicate by administrator.');
+        if (res && res.success === false) {
+            alert(res.error || 'Could not mark application as duplicate.');
+            return;
+        }
+        await renderAdminTabInternships();
+    } catch (err) {
+        alert("Failed to mark application as duplicate: " + (err.message || err));
+    }
+}
+window.markApplicationAsDuplicate = markApplicationAsDuplicate;
+
+function getInternshipSummaryFilters() {
+    const f = document.getElementById("isr_from");
+    const t = document.getElementById("isr_to");
+    const s = document.getElementById("isr_status");
+    return {
+        from: f ? f.value.trim() : "",
+        to: t ? t.value.trim() : "",
+        status: s ? s.value.trim() : ""
+    };
+}
+
+function renderSummaryBreakdownTable(title, items, showPercent = true) {
+    const list = Array.isArray(items) ? items : [];
+    if (list.length === 0) {
+        return `
+            <div class="card p-3 mb-3 border">
+                <h6 class="fw-bold mb-2">${escapeHtml(title)}</h6>
+                <div class="text-xs text-muted">No data for the selected filters.</div>
+            </div>
+        `;
+    }
+    const maxCount = Math.max(...list.map(i => Number(i.count) || 0), 1);
+    const rows = list.map(i => {
+        const pctWidth = Math.max(2, Math.round(((Number(i.count) || 0) / maxCount) * 100));
+        const rightText = showPercent && i.percent !== undefined
+            ? `${i.count} (${i.percent}%)`
+            : `${i.count}`;
+        return `
+            <div class="mb-2">
+                <div class="d-flex justify-content-between text-xs mb-1">
+                    <span class="text-truncate pe-2" title="${escapeHtml(i.label)}">${escapeHtml(i.label)}</span>
+                    <strong class="text-nowrap">${escapeHtml(rightText)}</strong>
+                </div>
+                <div style="height:8px;background:rgba(128,128,128,0.18);border-radius:4px;overflow:hidden;">
+                    <div style="height:100%;width:${pctWidth}%;background:var(--primary-color, #2563eb);border-radius:4px;"></div>
+                </div>
+            </div>
+        `;
+    }).join('');
+    return `
+        <div class="card p-3 mb-3 border">
+            <h6 class="fw-bold mb-2">${escapeHtml(title)}</h6>
+            ${rows}
+        </div>
+    `;
+}
+
+function renderInternshipSummaryContent(data) {
+    const container = document.getElementById("isr_content");
+    if (!container) return;
+
+    if (!data || data.totalSubmissions === 0) {
+        container.innerHTML = `
+            <div class="text-center p-5 text-muted">
+                <i class="fas fa-inbox fa-2x mb-2"></i>
+                <div>No internship applications found for the selected filters.</div>
+            </div>
+        `;
+        return;
+    }
+
+    const statusCount = (matchFn) => (data.byStatus || [])
+        .filter(s => matchFn(String(s.label || '').toLowerCase()))
+        .reduce((sum, s) => sum + (Number(s.count) || 0), 0);
+
+    const submittedCnt = statusCount(s => s === 'submitted');
+    const underReviewCnt = statusCount(s => s.includes('scrutiny') || s.includes('review') || s.includes('shortlisted') || s.includes('interview') || s.includes('correction'));
+    const selectedCnt = statusCount(s => s === 'approved' || s.includes('selected') || s.includes('started') || s.includes('completed') || s.includes('certificate'));
+    const rejectedCnt = statusCount(s => s === 'rejected');
+
+    const peakText = data.peakDay
+        ? `${formatDisplayDateIST(data.peakDay.date)} (${data.peakDay.count})`
+        : '—';
+
+    const dailyMax = Math.max(...(data.perDay || []).map(d => Number(d.count) || 0), 1);
+    const dailyRows = (data.perDay || []).map(d => {
+        const w = Math.max(2, Math.round(((Number(d.count) || 0) / dailyMax) * 100));
+        return `
+            <tr>
+                <td class="text-xs text-nowrap">${escapeHtml(formatDisplayDateIST(d.date))}</td>
+                <td style="width:65%;">
+                    <div style="height:10px;background:rgba(128,128,128,0.18);border-radius:4px;overflow:hidden;">
+                        <div style="height:100%;width:${w}%;background:var(--primary-color, #2563eb);border-radius:4px;"></div>
+                    </div>
+                </td>
+                <td class="text-xs text-end fw-semibold">${Number(d.count) || 0}</td>
+            </tr>
+        `;
+    }).join('');
+
+    const dupRows = (data.duplicateGroups || []).map(g => `
+        <tr>
+            <td class="text-xs fw-semibold">${escapeHtml(g.name)}</td>
+            <td class="text-xs text-nowrap">${escapeHtml(formatDisplayDateIST(g.dob))}</td>
+            <td class="text-xs text-center"><span class="badge bg-warning text-dark">${Number(g.times) || 0}</span></td>
+            <td class="text-xs font-mono">${escapeHtml((g.applicationIds || []).join(', '))}</td>
+        </tr>
+    `).join('');
+
+    container.innerHTML = `
+        <div class="text-xs text-muted mb-3">
+            Generated: <strong>${escapeHtml(data.generatedAt || '')}</strong>
+            &nbsp;|&nbsp; Avg/day: <strong>${escapeHtml(String(data.avgPerDay ?? 0))}</strong>
+        </div>
+
+        <div class="row g-2 mb-3">
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Total Submissions</div><div class="fs-5 fw-bold">${Number(data.totalSubmissions) || 0}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Unique Applicants</div><div class="fs-5 fw-bold text-primary">${Number(data.uniqueApplicants) || 0}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Duplicate Submissions</div><div class="fs-5 fw-bold text-warning">${Number(data.duplicateSubmissions) || 0}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Peak Day</div><div class="text-xs fw-bold mt-2">${escapeHtml(peakText)}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Submitted</div><div class="fs-6 fw-bold">${submittedCnt}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Under Review</div><div class="fs-6 fw-bold text-info">${underReviewCnt}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Selected</div><div class="fs-6 fw-bold text-success">${selectedCnt}</div></div></div>
+            <div class="col-6 col-md-3"><div class="card p-2 border text-center"><div class="text-xs text-muted">Rejected</div><div class="fs-6 fw-bold text-danger">${rejectedCnt}</div></div></div>
+        </div>
+
+        <div class="row g-3">
+            <div class="col-md-6">${renderSummaryBreakdownTable('By Domain', data.byDomain, true)}</div>
+            <div class="col-md-6">${renderSummaryBreakdownTable('By Qualification', data.byQualification, true)}</div>
+            <div class="col-md-6">${renderSummaryBreakdownTable('By Branch', data.byBranch, true)}</div>
+            <div class="col-md-6">${renderSummaryBreakdownTable('By Duration', data.byDuration, true)}</div>
+            <div class="col-md-6">${renderSummaryBreakdownTable('By State', data.byState, true)}</div>
+            <div class="col-md-6">${renderSummaryBreakdownTable('By Gender', data.byGender, true)}</div>
+            <div class="col-12">${renderSummaryBreakdownTable('Top 15 Institutions', data.byInstitution, false)}</div>
+        </div>
+
+        <div class="card p-3 mb-3 border">
+            <h6 class="fw-bold mb-2">Daily Trend (Raw Submissions)</h6>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0 align-middle">
+                    <tbody>${dailyRows || '<tr><td class="text-xs text-muted">No daily data.</td></tr>'}</tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card p-3 border">
+            <h6 class="fw-bold mb-2">Duplicate Groups (${(data.duplicateGroups || []).length})</h6>
+            <div class="table-responsive">
+                <table class="table table-sm table-striped mb-0 align-middle">
+                    <thead>
+                        <tr>
+                            <th class="text-xs">Name</th>
+                            <th class="text-xs">DOB</th>
+                            <th class="text-xs text-center">Times</th>
+                            <th class="text-xs">Application IDs</th>
+                        </tr>
+                    </thead>
+                    <tbody>${dupRows || '<tr><td colspan="4" class="text-xs text-muted text-center p-2">No duplicate groups found.</td></tr>'}</tbody>
+                </table>
+            </div>
+        </div>
+    `;
+}
+
+async function loadInternshipSummaryReport() {
+    const container = document.getElementById("isr_content");
+    if (!container) return;
+    container.innerHTML = `<div class="text-center p-5 text-muted"><i class="fas fa-spinner fa-spin fa-2x mb-2"></i><div>Loading summary report...</div></div>`;
+    try {
+        const filters = getInternshipSummaryFilters();
+        const data = await db.getInternshipSummary(filters);
+        renderInternshipSummaryContent(data);
+    } catch (err) {
+        container.innerHTML = `<div class="alert alert-danger m-2 text-sm"><i class="fas fa-exclamation-triangle me-1"></i> ${escapeHtml(err.message || 'Failed to load summary report.')}</div>`;
+    }
+}
+
+async function handleDownloadInternshipSummary() {
+    const btn = document.getElementById("isr_download_btn");
+    if (btn) btn.disabled = true;
+    try {
+        await db.downloadInternshipSummary(getInternshipSummaryFilters());
+    } catch (err) {
+        alert("Failed to download summary Excel: " + (err.message || err));
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+async function handleDownloadInternshipSummaryPdf() {
+    const btn = document.getElementById("isr_download_pdf_btn");
+    const origHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin me-1"></i> Generating PDF...';
+    }
+    try {
+        await db.downloadInternshipSummaryPdf(getInternshipSummaryFilters());
+    } catch (err) {
+        const msg = "Failed to download summary PDF: " + (err.message || err);
+        if (typeof showToast === 'function') {
+            showToast(msg, 'error');
+        } else {
+            alert(msg);
+        }
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = origHtml;
+        }
+    }
+}
+
+function openInternshipSummaryModal() {
+    let modal = document.getElementById("internship-summary-modal");
+    if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "internship-summary-modal";
+        modal.className = "modal";
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 1050px; max-height: 90vh; overflow-y: auto;">
+                <span class="close-btn" onclick="document.getElementById('internship-summary-modal').style.display='none'">&times;</span>
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3" style="padding-right: 36px;">
+                    <h3 class="m-0"><i class="fas fa-chart-bar text-primary me-2"></i>Applicant Summary Report</h3>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <button type="button" id="isr_download_btn" class="btn btn-sm btn-success" onclick="handleDownloadInternshipSummary()">
+                            <i class="fas fa-file-excel me-1"></i> Download Summary (Excel)
+                        </button>
+                        <button type="button" id="isr_download_pdf_btn" class="btn btn-sm" style="background:#b91c1c;border-color:#991b1b;color:#fff;" onclick="handleDownloadInternshipSummaryPdf()">
+                            <i class="fas fa-file-pdf me-1"></i> Download Summary (PDF)
+                        </button>
+                    </div>
+                </div>
+                <div class="card p-3 mb-3 border">
+                    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;">
+                        <div style="flex:1 1 160px;min-width:150px;">
+                            <label class="text-xs fw-semibold d-block mb-1" for="isr_from">From</label>
+                            <input type="date" id="isr_from" class="form-control" style="height:38px;padding:6px 10px;">
+                        </div>
+                        <div style="flex:1 1 160px;min-width:150px;">
+                            <label class="text-xs fw-semibold d-block mb-1" for="isr_to">To</label>
+                            <input type="date" id="isr_to" class="form-control" style="height:38px;padding:6px 10px;">
+                        </div>
+                        <div style="flex:1 1 180px;min-width:160px;">
+                            <label class="text-xs fw-semibold d-block mb-1" for="isr_status">Status</label>
+                            <select id="isr_status" class="form-control" style="height:38px;padding:6px 10px;">
+                                <option value="">All Statuses</option>
+                                <option value="Submitted">Submitted</option>
+                                <option value="Under Scrutiny">Under Scrutiny</option>
+                                <option value="Correction Needed">Correction Needed</option>
+                                <option value="Shortlisted">Shortlisted</option>
+                                <option value="Interview/Interaction">Interview/Interaction</option>
+                                <option value="Approved">Approved</option>
+                                <option value="Internship Started">Internship Started</option>
+                                <option value="Completed">Completed</option>
+                                <option value="Rejected">Rejected</option>
+                                <option value="DUPLICATE">DUPLICATE</option>
+                            </select>
+                        </div>
+                        <div style="flex:0 0 auto;">
+                            <button type="button" class="btn btn-primary" style="height:38px;padding:0 18px;" onclick="loadInternshipSummaryReport()">
+                                <i class="fas fa-filter me-1"></i> Apply
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div id="isr_content"></div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+    }
+    modal.style.display = "flex";
+    loadInternshipSummaryReport();
+}
+
+window.openInternshipSummaryModal = openInternshipSummaryModal;
+window.loadInternshipSummaryReport = loadInternshipSummaryReport;
+window.handleDownloadInternshipSummary = handleDownloadInternshipSummary;
+window.handleDownloadInternshipSummaryPdf = handleDownloadInternshipSummaryPdf;
+
 window.toggleInternshipPopupState = toggleInternshipPopupState;
 
 // =========================================================================
@@ -16918,6 +17530,9 @@ function validateWelcomePopupFormClient(data) {
     }
     if (data.applyStartDate && data.applyEndDate && data.applyEndDate < data.applyStartDate) {
         return 'Application end date cannot be before application start date.';
+    }
+    if (data.applyEndDate && data.programmeStartDate && data.programmeStartDate <= data.applyEndDate) {
+        return 'Internship start date must be after the application end date.';
     }
     if (data.applyStartDate && data.programmeStartDate && data.programmeStartDate < data.applyStartDate) {
         return 'Internship start date cannot be before application start date.';
@@ -17330,6 +17945,12 @@ async function initUpcomingProgrammesModal() {
         return;
     }
 
+    // Only check internship application status on internship routes to avoid unnecessary calls elsewhere (e.g. #presentations)
+    const cleanHash = hash.split("?")[0];
+    if (cleanHash === "#internships" || cleanHash === "#apply-internship" || cleanHash === "#internship-apply") {
+        window._internshipAppStatus = await db.getInternshipApplicationStatus().catch(() => null);
+    }
+
     welcomeModalState.items = items;
     welcomeModalState.currentIndex = 0;
 
@@ -17448,16 +18069,30 @@ function buildWelcomePopupPillsHtml(item) {
 
     const appStart = (item.applyStartDate || '').trim();
     const appEnd = (item.applyEndDate || '').trim();
+    const serverStatus = window._internshipAppStatus || null;
+    const isInternOpenNow = serverStatus ? Boolean(serverStatus.isOpen) : Boolean(appStart && appEnd && todayIST >= appStart && todayIST <= appEnd);
     if (appStart && appEnd) {
-        if (todayIST < appStart) {
-            pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open from ${escapeHtml(formatWelcomeDate(appStart))}</div>`);
+        if (item.type === 'internship') {
+            if (serverStatus && serverStatus.mode === 'MANUAL') {
+                pills.push(`<div class="welcome-meta-pill"><i class="fas fa-check-circle text-success me-1"></i> Applications are open</div>`);
+            } else if (isInternOpenNow) {
+                pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open: ${escapeHtml(formatDisplayDateIST(appStart))} to ${escapeHtml(formatDisplayDateIST(appEnd))}</div>`);
+            } else if (todayIST < appStart) {
+                pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Opens on ${escapeHtml(formatDisplayDateIST(appStart))}</div>`);
+            } else {
+                pills.push(`<div class="welcome-meta-pill"><i class="fas fa-lock text-danger me-1"></i> Applications Closed (${escapeHtml(formatDisplayDateIST(appStart))} to ${escapeHtml(formatDisplayDateIST(appEnd))})</div>`);
+            }
+        } else if (todayIST < appStart) {
+            pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open from ${escapeHtml(formatDisplayDateIST(appStart))}</div>`);
         } else {
-            pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open: ${escapeHtml(formatWelcomeDateRange(appStart, appEnd))}</div>`);
+            pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open: ${escapeHtml(formatDisplayDateIST(appStart))} to ${escapeHtml(formatDisplayDateIST(appEnd))}</div>`);
         }
+    } else if (item.type === 'internship' && serverStatus && serverStatus.mode === 'MANUAL') {
+        pills.push(`<div class="welcome-meta-pill"><i class="fas fa-check-circle text-success me-1"></i> Applications are open</div>`);
     } else if (appStart) {
-        pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open from ${escapeHtml(formatWelcomeDate(appStart))}</div>`);
+        pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open from ${escapeHtml(formatDisplayDateIST(appStart))}</div>`);
     } else if (appEnd) {
-        pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open till ${escapeHtml(formatWelcomeDate(appEnd))}</div>`);
+        pills.push(`<div class="welcome-meta-pill"><i class="far fa-calendar-alt text-warning me-1"></i> Applications open till ${escapeHtml(formatDisplayDateIST(appEnd))}</div>`);
     }
 
     const progStart = (item.programmeStartDate || '').trim();
@@ -17497,9 +18132,18 @@ function renderWelcomeGeneratedPosterHtml(item, index, total, isPreview = false)
     const badgeText = item.categoryLabel || item.badgeLabel || (isInternship ? 'Internship Opportunity' : 'Announcement');
     const btnText = item.buttonLabel || 'Read more...';
     const pillsHtml = buildWelcomePopupPillsHtml(item);
-    const btnAttrs = isPreview
-        ? 'type="button" onclick="return false;"'
-        : `type="button" onclick="handleWelcomeReadMore('${escapeHtml(item.type)}', '${escapeHtml(item.id)}')"`;
+    const serverStatus = window._internshipAppStatus || null;
+    const isInternClosed = isInternship && !isPreview && serverStatus && !serverStatus.isOpen;
+    const closedBtnLabel = (isInternClosed && serverStatus.reason === 'NOT_STARTED' && serverStatus.startDate)
+        ? `Opens on ${formatDisplayDateIST(serverStatus.startDate)}`
+        : 'Applications Closed';
+    const actionBtnHtml = isInternClosed
+        ? `<button type="button" disabled class="btn btn-secondary fw-bold px-4 py-2 d-inline-flex align-items-center gap-2 shadow" style="cursor:not-allowed;opacity:0.8;">
+                <i class="fas fa-lock"></i> <span>${escapeHtml(closedBtnLabel)}</span>
+           </button>`
+        : `<button ${isPreview ? 'type="button" onclick="return false;"' : `type="button" onclick="handleWelcomeReadMore('${escapeHtml(item.type)}', '${escapeHtml(item.id)}')"`} class="btn btn-warning fw-bold px-4 py-2 d-inline-flex align-items-center gap-2 shadow hover-lift text-dark">
+                <span>${escapeHtml(btnText)}</span> <i class="fas fa-arrow-right"></i>
+           </button>`;
 
     return `
         <div class="welcome-generated-poster p-4 p-md-5 d-flex flex-column justify-content-between position-relative">
@@ -17522,9 +18166,7 @@ function renderWelcomeGeneratedPosterHtml(item, index, total, isPreview = false)
                 </div>
 
                 <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-                    <button ${btnAttrs} class="btn btn-warning fw-bold px-4 py-2 d-inline-flex align-items-center gap-2 shadow hover-lift text-dark">
-                        <span>${escapeHtml(btnText)}</span> <i class="fas fa-arrow-right"></i>
-                    </button>
+                    ${actionBtnHtml}
                     <span class="text-xs text-white-50">Slide ${index + 1} of ${total}</span>
                 </div>
             </div>

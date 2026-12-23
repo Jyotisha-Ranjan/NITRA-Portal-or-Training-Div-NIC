@@ -219,7 +219,7 @@ async function runTests() {
             const endBefore = appBefore.endDate;
 
             // Admin / Mentor headers
-            const res = await request('PUT', `/intern/leave/${testLeaveId}/approve`, {
+            const res = await request('POST', `/intern/leave/${testLeaveId}/approve`, {
                 mentorRemarks: "Approved for semester exam."
             }, { 'x-user-role': 'admin', 'x-user-name': 'admin' });
             assert.strictEqual(res.status, 200);
@@ -233,7 +233,7 @@ async function runTests() {
 
         // 10. Update dates and extend internship
         await test("Update application dates and extend internship tenure", async () => {
-            const dateRes = await request('PUT', `/applications/${testAppId}/dates`, {
+            const dateRes = await request('POST', `/applications/${testAppId}/dates`, {
                 startDate: "2026-12-05",
                 endDate: "2027-02-15"
             }, { 'x-user-role': 'admin' });
